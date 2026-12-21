@@ -8,7 +8,17 @@ A fresh CLI process recovered this **completed** run without network access: two
 
 ## Tirion: host headless help verified; automated repair pending
 
-**Host PowerShell (owner-verified).** The project owner added the installed Tirion directory to the host process's `PATH` and ran `npm.cmd run check:tirion` from the repository root. The unchanged probe returned:
+### SonarQube `typescript:S4036` — executable selection
+
+The [main-branch analysis](https://sonarcloud.io/dashboard?id=SANDHIYAPRIYADHARSHINI_DEJA-VU&branch=main) for `fd7d89d` flagged `src/integrations/tirion.ts:20`. The old `spawnSync('tirion', ...)` used a bare name and forwarded the parent search path. Even with `shell: false`, a different executable earlier in the search order (including npm's local bin directory) could run instead of Tirion.
+
+`src/integrations/tirion-launch.ts` derives a fixed installation path from `os.userInfo().homedir`, not a caller-supplied `PATH`, `HOME`, `USERPROFILE` or `LOCALAPPDATA`. It requires a local absolute profile on Windows, a nonempty regular file, an unchanged canonical path and execute access where supported. An absent, linked or redirected installation fails closed. The child receives no inherited `PATH`, `PATHEXT` or `ComSpec`. Arguments remain separate, shell execution stays off and the existing timeout, isolation and response checks still apply. This trusts the installed binary and the OS account's control of its installation directory; it is not a publisher signature check.
+
+`tests/tirion-launch.test.ts` covers a shadow executable, altered profile variables, paths with spaces, invalid targets and a redirected canonical path. The redirection case controls the filesystem's reported canonical result because Windows sandbox policy blocks creating junctions. SonarQube must analyze the changed revision before the remote finding or gate can be considered cleared.
+
+### Headless check
+
+**Host PowerShell (verified after hardening).** The original owner-run check used a `PATH` addition. A separate approved host run of `npm.cmd run check:tirion` after switching to the validated absolute executable returned:
 
 ```json
 {"passed":true,"exitCode":0,"outcome":"completed","hasAnswer":true,"diagnostic":[]}
@@ -26,7 +36,7 @@ This verifies a non-interactive local help response with the probe's disposable 
 | Windows handles | Node pipes, regular file descriptors and PowerShell `Start-Process` with a separate console and a structured result file all failed at the same stage. | The failure is not specific to redirected stdin, stdout or stderr. This does not identify the internal handle that failed. |
 | Storage permissions | In the exact disposable `cache/tool-outputs` directory reported by Tirion, directory creation, file open, byte-range lock/unlock and delete-on-close succeeded. The subsequent CLI failure named that same pre-created directory. | An ordinary file-write or byte-range lock denial was not reproduced. A specialized directory claim can use different operations. Error 6 is not an access-denied result. |
 
-**Conclusion:** the same Node probe succeeded on the host, so neither the wrapper, temporary home nor filtered environment alone always causes the failure. The nested CLI resolved and started, then failed during tool-output initialization. The comparison does not isolate a single variable: the host launch context and `PATH` differed. It does not establish a `PATH` fix, an upstream bug, a sandbox defect or a known fixed release. No permission changes, installation changes, process injections or alternate success criteria were used.
+**Conclusion:** the hardened probe succeeded on the host and reproduced error 6 in the nested environment. Both used the absolute launcher. The nested CLI started and failed during tool-output initialization, a separate issue from executable lookup. These results do not establish an upstream defect or a specific cause. No persistent permission, installation or success criteria changes were made.
 
 ## Official documentation and public issue check
 
@@ -36,7 +46,7 @@ The visible Windows report (#6) concerns a missing `tirion-sandbox-spawner.exe` 
 
 ## Supported next steps
 
-1. Use host PowerShell for the verified help probe. Confirm `Get-Command tirion` resolves the intended installation, then run `npm.cmd run check:tirion` from the checkout root. Preserve the isolation and timeout settings. Report any nested failure separately rather than substituting a host result.
+1. Run `npm.cmd run check:tirion` from the checkout root in host PowerShell. If validation fails, check the standard installation described in the README, not the order of directories on `PATH`. Report any nested failure separately.
 2. Check the installed release with `tirion update check --json` and compare `data.current_version` and `data.latest_version`. No update was installed. With a supported updated or separate Linux/macOS CLI installation, rerun the identical probe before enabling any automated delegation. Neither is a verified fix.
 3. Do not treat the host help response or interactive output as Mender verification. Require a separate end-to-end repair test before enabling automated edits. For escalation, search the [official issue tracker](https://github.com/tirioncode/tirion/issues) for the exact error. Include the version, OS, isolated reproduction, and sanitized findings above. Do not upload a personal home, credential files, raw JSONL or a private diagnostic archive. No issue was filed or matched to this failure here.
 

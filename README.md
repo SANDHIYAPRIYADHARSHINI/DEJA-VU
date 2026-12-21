@@ -77,7 +77,8 @@ See [Phase 1 validation notes](docs/phase-1-validation.md) for the live checkpoi
 
 **Tirion:** `check:tirion` runs `tirion --prompt "/help headless"` with an ephemeral session, disposable home and working folder under `runs/`, tool denial, fail-on-ask permissions, a 30-second CLI timeout and 45-second parent timeout. It requests `--in-process --format result-json` and requires exit code 0, `outcome.status` of `completed`, and the expected local help in `final_text`.
 
-- **Host PowerShell — verified:** the project owner ran `npm.cmd run check:tirion` from the repository root after adding the installed Tirion directory to that process's `PATH`. It exited 0 with a completed outcome and the expected help answer. For the same setup, run `Get-Command tirion` in the host terminal to confirm the CLI is discoverable before running the probe.
+- **Executable selection:** install Tirion in the OS account's standard location: `AppData\Local\Programs\tirion\tirion.exe` under the Windows profile, or `~/.local/bin/tirion` on Linux/macOS. The probe requires a regular, nonempty executable at that exact canonical path. It rejects redirected installations and never searches `PATH`. A custom install or shim on `PATH` is not sufficient.
+- **Host PowerShell — verified:** the hardened `npm.cmd run check:tirion` exited 0 with a completed outcome and the expected help answer. No Tirion `PATH` setup is needed.
 - **Nested PowerShell — failed:** in the coding agent's environment, Tirion 0.5.0.983+a793bae22837 reported `tool-output root claim failed: The handle is invalid. (os error 6)` before returning an answer. The host result does not identify the cause or imply that changing `PATH` fixes this error.
 - **Automated repair — pending:** local help requires no model-backed repair. The host check does not verify Tirion provider credentials, Mender delegation, source edits or independent patch validation. No sandbox, permission or result checks were relaxed.
 
