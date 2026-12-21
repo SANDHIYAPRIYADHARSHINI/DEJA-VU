@@ -1,13 +1,21 @@
 import { once } from 'node:events';
 import { createApp } from '../sample-app/app.ts';
 import { openStore } from '../sample-app/store.ts';
+import { scenarioCapacity } from './contract.ts';
+import { requireScenario, workerDatabase } from './storage.ts';
 
-const [, , path, capacity, pauseId] = process.argv;
-if (!path || !process.send) throw new Error('Expected an isolated scenario worker');
-const db = openStore(path, Number(capacity));
+if (process.argv.length !== 2 || !process.send) throw new Error('Expected a worker with no arguments and an IPC parent');
+const [setup]: unknown[] = await once(process, 'message');
+if (!setup || typeof setup !== 'object' || !('scenarioId' in setup) || !('pause' in setup) ||
+    typeof setup.pause !== 'boolean' || Object.keys(setup).length !== 2) {
+  throw new Error('Invalid worker configuration');
+}
+const id = requireScenario(setup.scenarioId);
+const pause = setup.pause;
+const db = openStore(workerDatabase(id), scenarioCapacity(id));
 let paused = false;
 const app = createApp(db, async requestId => {
-  if (requestId !== pauseId || paused) return;
+  if (!pause || paused) return;
   paused = true;
   const release = once(process, 'message');
   process.send?.({ committed: requestId });

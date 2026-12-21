@@ -1,21 +1,19 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { scenarios } from './contract.ts';
+import { databasePath, evidencePath, requireScenario } from './storage.ts';
 import { inspect } from './state.ts';
 
-const [, , runId, filter] = process.argv;
-if (!runId || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(runId)) {
-  throw new Error('Expected a booking run UUID and optional scenario ID');
-}
-const dir = join('runs', 'booking', runId);
-const lines = readFileSync(join(dir, 'events.jsonl'), 'utf8').trim().split('\n');
+const [, , runId, selection] = process.argv;
+if (!runId) throw new Error('Expected a booking run UUID and optional scenario ID');
+const filter = selection === undefined ? undefined : requireScenario(selection);
+const lines = readFileSync(evidencePath(runId), 'utf8').trim().split('\n');
 let found = false;
 for (const line of lines) {
   const event = JSON.parse(line);
-  if (event.runId !== runId || !scenarios.includes(event.scenarioId)) throw new Error('Invalid scenario record');
-  if (filter && filter !== event.scenarioId) continue;
+  if (event.runId !== runId) throw new Error('Invalid scenario record');
+  const id = requireScenario(event.scenarioId);
+  if (filter && filter !== id) continue;
   found = true;
-  const current = event.observed ? inspect(join(dir, `${event.scenarioId}.sqlite`)) : null;
+  const current = event.observed ? inspect(databasePath(runId, id)) : null;
   const matchesDatabase = current && JSON.stringify(current) === JSON.stringify(event.observed);
   console.log(JSON.stringify({ ...event, matchesDatabase, ...(!matchesDatabase && { current }) }, null, 2));
   if (matchesDatabase === false) process.exitCode = 1;

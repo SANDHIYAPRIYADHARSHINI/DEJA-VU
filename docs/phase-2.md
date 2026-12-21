@@ -48,6 +48,14 @@ Replace `<run-id>` with the UUID printed in the run summary. The final argument 
 
 **Scenario exit codes:** `0` all passed; `2` the harness completed but detected a reliability violation; `1` a harness or invocation error, which takes precedence over violations. Check the per-scenario `outcome` and summary `harnessPassed`. Treat missing evidence as inconclusive, not success. A harness error is not an application verdict.
 
+## Worker storage boundary
+
+`verification/storage.ts` anchors `runs/booking/` to the project installation, not a CLI argument or environment variable. The parent creates a fresh UUID v4 directory and exclusively reserves the scenario's SQLite file. It starts each worker in that directory **without command-line arguments**. The IPC startup message contains only an exact scenario ID (`SC-001` through `SC-007`) and a pause flag. Capacity comes from the fixture contract.
+
+Before opening SQLite, the worker checks that its working directory is the expected canonical run directory and derives the filename from the allowlist. The runner and results reader use the same checks, never the database path recorded in JSONL. Missing databases, redirected directories, non-regular files and multiply linked database, sidecar or evidence files are rejected. A restart or second concurrent worker opens the original reserved file; it does not allocate a fresh fixture. The standalone manual API continues to use `runs/booking.sqlite`.
+
+These checks assume the local account controls the checkout and `runs/`. They are not an OS sandbox against another process with permission to replace files while SQLite is opening them.
+
 ## Measured baseline
 
 Seed `42`, application revision `sha256:b3ed61468cbeb0424c981336ce7572bf137bd84a614bbf9b92d9da00da8737c8`. The seven recorded snapshots matched the SQLite files. This is an example run, not a list of hardcoded verdicts. `B/P/C` means bookings, payments and confirmations. Monetary columns are gross totals in paise.

@@ -1,6 +1,6 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { appendFileSync, readFileSync } from 'node:fs';
+import { createRunDirectory, databasePath, evidencePath, requireScenario, reserveDatabase } from './storage.ts';
 import { contract, plan, type Scenario } from './contract.ts';
 import { verify } from './check.ts';
 import { exercise, type Trace } from './exercise.ts';
@@ -14,27 +14,25 @@ function applicationRevision() {
   return `sha256:${hash.digest('hex')}`;
 }
 
-export function newRun(root = 'runs/booking') {
-  const runId = randomUUID();
-  const directory = join(root, runId);
-  mkdirSync(directory, { recursive: true });
-  return { runId, directory, applicationRevision: applicationRevision() };
+export function newRun() {
+  return { ...createRunDirectory(), applicationRevision: applicationRevision() };
 }
 
-export async function runScenario(run: ReturnType<typeof newRun>, scenarioId: Scenario, seed: number) {
+export async function runScenario(run: ReturnType<typeof newRun>, id: Scenario, seed: number) {
+  const scenarioId = requireScenario(id);
   const started = performance.now();
   const timestamp = new Date().toISOString();
   const fixture = plan(scenarioId, seed);
-  const database = join(run.directory, `${scenarioId}.sqlite`);
+  let database = '';
   const trace: Trace = { pids: [], replies: [], failureCheckpoint: null };
   let observed: State | null = null;
   let violatedInvariants: string[] = [];
   let error: string | undefined;
   try {
     // Refuse a reused fixture rather than mixing earlier state into the observations.
-    closeSync(openSync(database, 'wx', 0o600));
-    await exercise(database, fixture, trace);
-    observed = inspect(database);
+    database = reserveDatabase(run.runId, scenarioId);
+    await exercise(run.runId, fixture, trace);
+    observed = inspect(databasePath(run.runId, scenarioId));
     violatedInvariants = verify(fixture, observed, trace.replies, trace.checkpointState);
   } catch (cause) {
     error = cause instanceof Error ? cause.message : 'Scenario execution failed';
@@ -47,6 +45,6 @@ export async function runScenario(run: ReturnType<typeof newRun>, scenarioId: Sc
     durationMs: Math.round(performance.now() - started),
     outcome, harnessPassed: error === undefined, error,
   };
-  appendFileSync(join(run.directory, 'events.jsonl'), `${JSON.stringify(event)}\n`, { mode: 0o600 });
+  appendFileSync(evidencePath(run.runId), `${JSON.stringify(event)}\n`, { mode: 0o600 });
   return event;
 }

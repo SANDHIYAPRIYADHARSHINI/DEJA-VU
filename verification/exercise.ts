@@ -1,11 +1,14 @@
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
-import type { Plan, Purchase } from './contract.ts';
+import type { Plan, Purchase, Scenario } from './contract.ts';
+import { databasePath, requireScenario, runDirectory } from './storage.ts';
 import type { Reply } from './check.ts';
 import { inspect, type State } from './state.ts';
 
-function launch(path: string, capacity: number, pauseId = '') {
-  const child = fork(new URL('./worker.ts', import.meta.url), [path, String(capacity), pauseId], {
+function launch(runId: string, id: Scenario, pause = false) {
+  const setup = { scenarioId: requireScenario(id), pause };
+  const child = fork(new URL('./worker.ts', import.meta.url), [], {
+    cwd: runDirectory(runId),
     execArgv: [], timeout: 60_000, killSignal: 'SIGKILL', stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
     env: { SystemRoot: process.env.SystemRoot, WINDIR: process.env.WINDIR },
   });
@@ -17,7 +20,9 @@ function launch(path: string, capacity: number, pauseId = '') {
     return value;
   }
   async function ready() {
-    const { port } = await message();
+    const readyMessage = message();
+    child.send(setup);
+    const { port } = await readyMessage;
     if (!Number.isInteger(port) || port <= 0 || port > 65535) throw new Error('Invalid worker port');
     return `http://127.0.0.1:${port}`;
   }
@@ -52,11 +57,11 @@ export interface Trace {
   crashExit?: { code: number | null; signal: string | null };
 }
 
-type Start = (pauseId?: string) => ReturnType<typeof launch>;
+type Start = (pause?: boolean) => ReturnType<typeof launch>;
 
-async function interrupted(path: string, plan: Plan, trace: Trace, start: Start) {
+async function interrupted(runId: string, plan: Plan, trace: Trace, start: Start) {
   const { first } = plan;
-  const server = start(first.requestId);
+  const server = start(true);
   const base = await server.ready();
   const committed = server.message();
   const pending = post(base, first).then(reply => ({ reply }), (error: unknown) => ({ error }));
@@ -68,11 +73,11 @@ async function interrupted(path: string, plan: Plan, trace: Trace, start: Start)
     trace.crashExit = await server.crash();
     const result = await pending;
     if (!('error' in result) || !(result.error instanceof TypeError)) throw new Error('Expected a dropped connection');
-    trace.checkpointState = inspect(path);
+    trace.checkpointState = inspect(databasePath(runId, plan.scenarioId));
     trace.replies.push(await post(await start().ready(), first));
   } else {
     trace.failureCheckpoint = 'response_held_until_retry';
-    trace.checkpointState = inspect(path);
+    trace.checkpointState = inspect(databasePath(runId, plan.scenarioId));
     const retry = await post(base, first);
     server.child.send('release');
     const delayed = await pending;
@@ -81,18 +86,18 @@ async function interrupted(path: string, plan: Plan, trace: Trace, start: Start)
   }
 }
 
-export async function exercise(path: string, plan: Plan, trace: Trace) {
-  const { first, scenarioId, expected } = plan;
+export async function exercise(runId: string, plan: Plan, trace: Trace) {
+  const { first, scenarioId } = plan;
   const workers: ReturnType<typeof launch>[] = [];
-  function start(pauseId?: string) {
-    const worker = launch(path, expected.capacity, pauseId);
+  function start(pause?: boolean) {
+    const worker = launch(runId, scenarioId, pause);
     workers.push(worker);
     if (worker.child.pid) trace.pids.push(worker.child.pid);
     return worker;
   }
   try {
     if (scenarioId === 'SC-003' || scenarioId === 'SC-007') {
-      await interrupted(path, plan, trace, start);
+      await interrupted(runId, plan, trace, start);
       return;
     }
     const base = await start().ready();

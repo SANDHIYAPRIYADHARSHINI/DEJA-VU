@@ -28,12 +28,16 @@ export const scenarios = ['SC-001', 'SC-002', 'SC-003', 'SC-004', 'SC-005', 'SC-
 export type Scenario = typeof scenarios[number];
 export interface Purchase { requestId: string; customerId: string; eventId: string }
 
+export function scenarioCapacity(id: Scenario) {
+  return id === 'SC-004' ? 1 : contract.capacity;
+}
+
 export function plan(scenarioId: Scenario, seed: number) {
   const first: Purchase = { requestId: `request-${seed}-1`, customerId: `student-${seed}`, eventId: contract.eventId };
   const race = scenarioId === 'SC-004';
   const second = { ...first, requestId: `request-${seed}-2`, customerId: race ? `other-${seed}` : first.customerId };
   const requests = race || scenarioId === 'SC-005' ? [first, second] : [first];
-  const capacity = race ? 1 : contract.capacity;
+  const capacity = scenarioCapacity(scenarioId);
   const accepted = Math.min(requests.length, capacity);
   const bookings = accepted * rules.oneBooking.perAcceptedRequest;
   const payments = bookings * rules.onePayment.count;

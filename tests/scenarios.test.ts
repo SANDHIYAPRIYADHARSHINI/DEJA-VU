@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { expect, test } from 'vitest';
@@ -8,9 +8,9 @@ import { newRun, runScenario } from '../verification/run.ts';
 import { inspect } from '../verification/state.ts';
 
 function fixture(onFinished: (cleanup: () => void) => void) {
-  const root = mkdtempSync('runs/scenarios-');
-  onFinished(() => rmSync(root, { recursive: true, force: true }));
-  return newRun(root);
+  const run = newRun();
+  onFinished(() => rmSync(run.directory, { recursive: true, force: true }));
+  return run;
 }
 
 test.for(scenarios)('%s executes against isolated workers and records independently verifiable evidence',
