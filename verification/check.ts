@@ -1,0 +1,80 @@
+import { contract, type Plan } from './contract.ts';
+import type { State } from './state.ts';
+
+export interface Reply {
+  requestId: string;
+  status: number;
+  body: Record<string, unknown>;
+}
+
+function ledgerViolations({ expected }: Plan, state: State) {
+  const { inventory, bookings, payments, refunds, confirmations } = state.rows;
+  const violations: string[] = [];
+  if (inventory.length !== 1 || inventory[0]?.eventId !== contract.eventId ||
+      state.capacity !== expected.capacity || state.available !== expected.available ||
+      Number(state.available) < contract.invariants.inventory.minimum || state.pricePaise !== expected.pricePaise) {
+    violations.push('inventory');
+  }
+  if (state.payments !== expected.payments || state.paidPaise !== expected.paidPaise) violations.push('paidTotal');
+  if (state.payments !== bookings.length * contract.invariants.onePayment.count || bookings.some(b =>
+    b.amountPaise !== expected.pricePaise || payments.filter(p => p.bookingId === b.id &&
+      p.amountPaise === expected.pricePaise).length !== contract.invariants.onePayment.count)) violations.push('onePayment');
+  if (state.refunds !== expected.refunds || state.refundedPaise !== expected.refundedPaise || bookings.some(b =>
+    b.status !== expected.status || refunds.filter(r => r.bookingId === b.id &&
+      r.amountPaise === expected.pricePaise).length !== Number(b.status === 'cancelled'))) violations.push('cancellation');
+  if (state.confirmations !== expected.confirmations || bookings.some(b =>
+    confirmations.filter(c => c.bookingId === b.id).length !== contract.invariants.confirmation.perBooking)) {
+    violations.push('confirmation');
+  }
+  return violations;
+}
+
+function validBookings(plan: Plan, state: State) {
+  const rows = state.rows.bookings;
+  return rows.length === plan.expected.bookings && new Set(rows.map(b => b.requestId)).size === rows.length &&
+    rows.every(b => plan.requests.some(r => b.requestId === r.requestId && b.customerId === r.customerId &&
+      b.eventId === r.eventId));
+}
+
+function matchesBooking(reply: Reply, state: State, status: string) {
+  const { body, requestId } = reply;
+  return contract.invariants.bookingResponse.success.includes(reply.status) && body.status === status &&
+    body.requestId === requestId && state.rows.bookings.some(b => b.id === body.id && b.requestId === requestId &&
+      b.customerId === body.customerId && b.eventId === body.eventId && b.amountPaise === body.amountPaise);
+}
+
+function validResponses(plan: Plan, state: State, replies: Reply[]) {
+  const successes = replies.filter(reply => matchesBooking(reply, state, 'confirmed'));
+  if (plan.scenarioId === 'SC-004') {
+    const rejected = replies.filter(r => r.status === contract.invariants.bookingResponse.soldOut && r.body.error === 'sold_out');
+    return successes.length === 1 && rejected.length === 1 && rejected[0]?.requestId !== successes[0]?.requestId;
+  }
+  const count = ['SC-002', 'SC-005', 'SC-007'].includes(plan.scenarioId) ? 2 : 1;
+  return replies.length === count && successes.length === count;
+}
+
+function validCancellations(replies: Reply[], state: State) {
+  return replies.length === 3 && replies.slice(1).every(reply =>
+    reply.body.id === replies[0]?.body.id && matchesBooking(reply, state, 'cancelled'));
+}
+
+function validCheckpoint(plan: Plan, checkpoint?: State) {
+  return checkpoint && validBookings(plan, checkpoint) && ledgerViolations(plan, checkpoint).length === 0;
+}
+
+export function verify(plan: Plan, state: State, replies: Reply[], checkpoint?: State) {
+  const violations = new Set(ledgerViolations(plan, state));
+  const { scenarioId } = plan;
+  const booked = validBookings(plan, state);
+  const purchases = scenarioId === 'SC-006' ? replies.slice(0, 1) : replies;
+  const successful = validResponses(plan, state, purchases);
+  if (!booked) violations.add('oneBooking');
+  if (!successful) violations.add('bookingResponse');
+  if (scenarioId === 'SC-005' && (!successful || !booked)) violations.add('subsequentBooking');
+  if (scenarioId === 'SC-006' && !validCancellations(replies, state)) violations.add('cancellation');
+  if (['SC-003', 'SC-007'].includes(scenarioId) && !validCheckpoint(plan, checkpoint)) violations.add('commitCheckpoint');
+  const original = checkpoint?.rows.bookings[0]?.id ?? replies[0]?.body.id;
+  if (['SC-002', 'SC-003', 'SC-007'].includes(scenarioId) &&
+      (!successful || replies.some(reply => reply.body.id !== original))) violations.add('identicalRetry');
+  return [...violations];
+}

@@ -10,6 +10,11 @@
   },
   "scripts": {
     "dev": "node --env-file-if-exists=.env src/cli.ts",
+    "sample:start": "node sample-app/cli.ts",
+    "sample:init": "node sample-app/cli.ts init",
+    "scenario": "node verification/cli.ts",
+    "scenarios": "node verification/cli.ts all",
+    "results": "node verification/results.ts",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

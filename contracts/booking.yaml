@@ -1,0 +1,19 @@
+{
+  "id": "college-fest-v1",
+  "eventId": "college-fest",
+  "currency": "INR",
+  "pricePaise": 50000,
+  "capacity": 10,
+  "invariants": {
+    "oneBooking": { "groupBy": "requestId", "perAcceptedRequest": 1 },
+    "onePayment": { "groupBy": "bookingId", "count": 1, "amount": "pricePaise" },
+    "paidTotal": { "amountPerAcceptedRequest": "pricePaise" },
+    "inventory": { "minimum": 0, "available": "capacity - expectedActiveBookings" },
+    "bookingResponse": { "success": [200, 201], "soldOut": 409, "matchesStoredBooking": true },
+    "commitCheckpoint": { "durableBeforeRetry": true },
+    "identicalRetry": { "sameRequestId": true, "returns": "originalBookingId" },
+    "subsequentBooking": { "sameCustomer": true, "distinctRequestId": true, "whenAvailable": "accept" },
+    "cancellation": { "refundsPerCancelledBooking": 1, "amount": "pricePaise", "seatsRestored": 1 },
+    "confirmation": { "perBooking": 1, "perAcceptedRequest": 1 }
+  }
+}

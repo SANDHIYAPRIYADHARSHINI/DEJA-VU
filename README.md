@@ -4,7 +4,7 @@
 
 Team Sanshar · WeMakeDevs Night Shift · [Repository](https://github.com/SANDHIYAPRIYADHARSHINI/DEJA-VU)
 
-DÉJÀ VU is a developer tool for investigating duplicate requests, interrupted operations, process restarts and inconsistent database states. **Phase 1 is a local integration probe, not an autonomous repair system.** It does not connect to a booking service or process payments.
+DÉJÀ VU investigates duplicate requests, interrupted operations, process restarts and inconsistent database states. **Phase 2 adds a deliberately retry-unsafe local ticket API and an independent reliability harness.** All money movements and confirmations are simulated. The Phase 1 Omega probe remains separate. Neither phase performs autonomous repair.
 
 ## Quick start (Windows PowerShell)
 
@@ -28,7 +28,23 @@ npm.cmd run check:tirion
 
 Replace `<run-id>` with the actual ID. `node dist/cli.js probe` runs the built CLI. `daily` asks Omega whether the local probe is due, runs once if due, and exits. The next tick checks the previous scheduled completion in SQLite and refuses to bypass an unfinished run. This is a rolling 24-hour cadence, not a background service, wall-clock cron job or CI schedule. Use one scheduler caller at a time.
 
-## Execution and recovery
+## Phase 2 — ticket booking and reliability testing
+
+Run from the checkout root with Node 24. The scenarios launch their own loopback servers; you don't need to start the manual API or run a model first.
+
+```powershell
+npm.cmd run scenario -- SC-003 42
+npm.cmd run scenarios -- 42
+npm.cmd run results -- <run-id> SC-003
+```
+
+Use the printed booking run UUID in place of `<run-id>`. Omit the scenario ID from `results` to inspect the entire run. Each scenario keeps a separate SQLite file alongside `events.jsonl` under `runs/booking/<run-id>/`. The optional seed controls request and customer IDs.
+
+**Read the verdict, not just the test count.** Scenario commands exit `0` when all checks pass, `2` for detected application violations, and `1` for a harness or invocation error. The baseline records a request ID but doesn't reuse its booking on retry. In the seed-42 run, SC-002, SC-003 and SC-007 each produced two charges for one logical request. A passing Vitest suite means the harness and regression tests worked, not that the sample is reliable.
+
+For manual use, `npm.cmd run sample:init` initializes the persistent festival fixture without resetting existing data. `npm.cmd run sample:start` serves it on `127.0.0.1:3000`. See [Phase 2 usage, contract and measured results](docs/phase-2.md) and the [machine-readable contract](contracts/booking.yaml).
+
+## Phase 1 — execution and recovery
 
 - **Scout → Echo:** Omega Core runs two ordered `activity` steps. Scout describes the duplicate-request contract. Echo consumes the saved Scout summary and contract, attempts two inserts with one ID in a disposable in-memory SQLite table, and checks both change counts and the final row count. This verifies the fixture only. Offline workers are deterministic TypeScript functions, not language models.
 - **Live mode** adds two SDK `runAgent` calls with distinct instructions and no tools. Scout's output is checkpointed before Echo receives it. The model explains the observations; it does not decide whether the database assertion passed.
@@ -84,4 +100,4 @@ See [Phase 1 validation notes](docs/phase-1-validation.md) for the live checkpoi
 
 **SonarQube Cloud:** the repository was connected externally. No scanner properties or analysis workflow were present in this checkout. Check the project's [analysis method](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/automatic-analysis) and latest revision in Cloud before changing anything. Keep automatic analysis if already enabled; do not add a second scanner to CI. No scanner, GitHub Actions workflow or quality gate settings were added. `src/integrations/sonar.ts` requires project- and revision-matched evidence and passing requirements and regressions. It maps the [documented analysis payload](https://docs.sonarsource.com/sonarqube-cloud/discovering-sonarcloud/integrations/webhooks) only after trusted delivery: task `SUCCESS` alone is insufficient without quality gate `OK`. It does not receive, fetch or authenticate evidence yet. `SONAR_PROJECT_KEY` and `SONAR_TOKEN` are reserved for a future read-only integration. Never treat a missing analysis or a passing local test run as a Cloud gate pass.
 
-**Deferred:** the ticket application, simulated payments, full failure scenarios, persistent repair knowledge, automated patching, protected verification suite, publishing and dashboard. Express and Supertest are installed for the future sample app; no HTTP server is started.
+**Deferred:** persistent repair knowledge, automated patching, enforcement of repair permissions, publishing and the frontend. Keep `contracts/`, `verification/` and regression tests outside any future repair write scope. The Phase 2 harness does not invoke Tirion or approve a repair.
