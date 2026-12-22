@@ -50,13 +50,15 @@ Replace `<run-id>` with the UUID printed in the run summary. The final argument 
 
 ## Worker storage boundary
 
-`verification/storage.ts` anchors `runs/booking/` to the project installation, not a CLI argument or environment variable. The parent creates a fresh UUID v4 directory and exclusively reserves the scenario's SQLite file. It starts each worker in that directory **without command-line arguments**. The IPC startup message contains only an exact scenario ID (`SC-001` through `SC-007`) and a pause flag. Capacity comes from the fixture contract.
+`verification/storage.ts` anchors `runs/booking/` to the project installation, not a CLI argument or environment variable. The parent creates a fresh UUID v4 directory and exclusively reserves the scenario's SQLite file. It starts each worker in that directory **without command-line arguments**. The IPC startup message contains only an exact scenario ID (`SC-001` through `SC-007` originally, now including `SC-008`) and a pause flag. Capacity comes from the fixture contract.
 
 Before opening SQLite, the worker checks that its working directory is the expected canonical run directory and derives the filename from the allowlist. The runner and results reader use the same checks, never the database path recorded in JSONL. Missing databases, redirected directories, non-regular files and multiply linked database, sidecar or evidence files are rejected. A restart or second concurrent worker opens the original reserved file; it does not allocate a fresh fixture. The standalone manual API continues to use `runs/booking.sqlite`.
 
 These checks assume the local account controls the checkout and `runs/`. They are not an OS sandbox against another process with permission to replace files while SQLite is opening them.
 
 ## Measured baseline
+
+These are historical Phase 2 measurements under `college-fest-v1`. Current `scenarios` runs also include the [Phase 3 conflicting customer check](phase-3.md#sc-008--conflicting-request-id-reuse), under `college-fest-v2`.
 
 Seed `42`, application revision `sha256:b3ed61468cbeb0424c981336ce7572bf137bd84a614bbf9b92d9da00da8737c8`. The seven recorded snapshots matched the SQLite files. This is an example run, not a list of hardcoded verdicts. `B/P/C` means bookings, payments and confirmations. Monetary columns are gross totals in paise.
 

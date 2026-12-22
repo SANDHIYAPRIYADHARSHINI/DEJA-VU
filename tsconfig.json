@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src", "sample-app", "verification", "tests", "vitest.config.ts"]
+  "include": ["src", "phase3", "sample-app", "verification", "tests", "vitest.config.ts"]
 }

@@ -32,7 +32,7 @@ afterEach(() => {
 
 test('only exact contract IDs can select a database, including through the runner', async () => {
   for (const id of scenarios) expect(requireScenario(id)).toBe(id);
-  for (const value of ['SC-008', 'sc-001', 'SC-001 ', 'SC-001.sqlite', '../SC-001', '..\\SC-001',
+  for (const value of ['SC-009', 'sc-001', 'SC-001 ', 'SC-001.sqlite', '../SC-001', '..\\SC-001',
     '/tmp/SC-001', 'C:\\temp\\SC-001', 'file:SC-001', ':memory:', 'SC-001\0', ['SC-001'], null]) {
     expect(() => requireScenario(value)).toThrow('Invalid scenario');
   }

@@ -10,7 +10,7 @@ const keys = new Map([
 
 export class ConfigurationError extends Error {}
 
-export function liveProvider(env: NodeJS.ProcessEnv) {
+export function liveProvider(env: NodeJS.ProcessEnv, totalTimeoutMs = 60_000) {
   const model = env.DEJAVU_MODEL?.trim() ?? '';
   const vendor = model.split(':')[0] ?? '';
   const key = keys.get(vendor);
@@ -20,13 +20,13 @@ export function liveProvider(env: NodeJS.ProcessEnv) {
   if (key && !env[key]?.trim()) throw new ConfigurationError(`${vendor} requires ${key}.`);
   return createProviderFromModel(model, {
     env: key ? { [key]: env[key] } : {},
-    retry: false, providerDefaults: false, totalTimeoutMs: 60_000,
+    retry: false, providerDefaults: false, totalTimeoutMs,
   });
 }
 
 export type Provider = ReturnType<typeof liveProvider>;
 
-export async function ask(provider: Provider, name: 'scout' | 'echo', instructions: string, input: unknown) {
+export async function ask(provider: Provider, name: 'scout' | 'echo' | 'mender' | 'skeptic', instructions: string, input: unknown) {
   try {
     const reply = await runAgent({ name, model: provider.id, instructions, tools: [] },
       JSON.stringify(input), { providers: [provider] });

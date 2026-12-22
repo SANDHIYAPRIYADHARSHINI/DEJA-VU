@@ -109,7 +109,11 @@ export async function exercise(runId: string, plan: Plan, trace: Trace) {
     const initial = await post(base, first);
     trace.replies.push(initial);
     if (scenarioId === 'SC-002') trace.replies.push(await post(base, first));
-    if (scenarioId === 'SC-005') trace.replies.push(await post(base, plan.second));
+    if (scenarioId === 'SC-008') {
+      trace.checkpointAt = new Date().toISOString();
+      trace.checkpointState = inspect(databasePath(runId, scenarioId));
+    }
+    if (scenarioId === 'SC-005' || scenarioId === 'SC-008') trace.replies.push(await post(base, plan.second));
     if (scenarioId === 'SC-006' && Number.isSafeInteger(initial.body.id)) {
       const suffix = `/${initial.body.id}/cancel`;
       trace.replies.push(await post(base, first, suffix));

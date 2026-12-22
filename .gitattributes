@@ -1,0 +1,2 @@
+# Phase 3 verifies the exact source bytes of the original demonstration app.
+/sample-app/*.ts text eol=lf

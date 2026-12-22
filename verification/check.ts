@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { contract, type Plan } from './contract.ts';
 import type { State } from './state.ts';
 
@@ -31,8 +32,9 @@ function ledgerViolations({ expected }: Plan, state: State) {
 
 function validBookings(plan: Plan, state: State) {
   const rows = state.rows.bookings;
+  const eligible = plan.scenarioId === 'SC-008' ? [plan.first] : plan.requests;
   return rows.length === plan.expected.bookings && new Set(rows.map(b => b.requestId)).size === rows.length &&
-    rows.every(b => plan.requests.some(r => b.requestId === r.requestId && b.customerId === r.customerId &&
+    rows.every(b => eligible.some(r => b.requestId === r.requestId && b.customerId === r.customerId &&
       b.eventId === r.eventId));
 }
 
@@ -43,7 +45,19 @@ function matchesBooking(reply: Reply, state: State, status: string) {
       b.customerId === body.customerId && b.eventId === body.eventId && b.amountPaise === body.amountPaise);
 }
 
+function privateConflict(plan: Plan, state: State, replies: Reply[]) {
+  const [initial, conflict] = replies;
+  if (replies.length !== 2 || !initial || !conflict || !matchesBooking(initial, state, 'confirmed') ||
+      conflict.requestId !== plan.second.requestId || conflict.status !== contract.invariants.requestConflict.status) return false;
+  // The API currently has one generic 409 path. Never accept booking data,
+  // even alongside an error or when the ledger itself is unchanged.
+  const { body } = conflict;
+  return Object.keys(body).length === 1 && typeof body.error === 'string' &&
+    ['request_conflict', 'request_id_conflict', 'idempotency_conflict', 'conflict', 'sold_out'].includes(body.error);
+}
+
 function validResponses(plan: Plan, state: State, replies: Reply[]) {
+  if (plan.scenarioId === 'SC-008') return privateConflict(plan, state, replies);
   const successes = replies.filter(reply => matchesBooking(reply, state, 'confirmed'));
   if (plan.scenarioId === 'SC-004') {
     const rejected = replies.filter(r => r.status === contract.invariants.bookingResponse.soldOut && r.body.error === 'sold_out');
@@ -72,6 +86,10 @@ export function verify(plan: Plan, state: State, replies: Reply[], checkpoint?: 
   if (!successful) violations.add('bookingResponse');
   if (scenarioId === 'SC-005' && (!successful || !booked)) violations.add('subsequentBooking');
   if (scenarioId === 'SC-006' && !validCancellations(replies, state)) violations.add('cancellation');
+  if (scenarioId === 'SC-008' && (!successful || !booked || !validCheckpoint(plan, checkpoint) ||
+      !isDeepStrictEqual(JSON.parse(JSON.stringify(checkpoint)), JSON.parse(JSON.stringify(state))))) {
+    violations.add('requestConflict');
+  }
   if (['SC-003', 'SC-007'].includes(scenarioId) && !validCheckpoint(plan, checkpoint)) violations.add('commitCheckpoint');
   const original = checkpoint?.rows.bookings[0]?.id ?? replies[0]?.body.id;
   if (['SC-002', 'SC-003', 'SC-007'].includes(scenarioId) &&

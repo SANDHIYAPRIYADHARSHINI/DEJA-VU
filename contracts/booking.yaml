@@ -1,5 +1,5 @@
 {
-  "id": "college-fest-v1",
+  "id": "college-fest-v2",
   "eventId": "college-fest",
   "currency": "INR",
   "pricePaise": 50000,
@@ -12,6 +12,7 @@
     "bookingResponse": { "success": [200, 201], "soldOut": 409, "matchesStoredBooking": true },
     "commitCheckpoint": { "durableBeforeRetry": true },
     "identicalRetry": { "sameRequestId": true, "returns": "originalBookingId" },
+    "requestConflict": { "sameRequestId": true, "differentCustomer": true, "status": 409, "discloseBooking": false, "preserveState": true },
     "subsequentBooking": { "sameCustomer": true, "distinctRequestId": true, "whenAvailable": "accept" },
     "cancellation": { "refundsPerCancelledBooking": 1, "amount": "pricePaise", "seatsRestored": 1 },
     "confirmation": { "perBooking": 1, "perAcceptedRequest": 1 }

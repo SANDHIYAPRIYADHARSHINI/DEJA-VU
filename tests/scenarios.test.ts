@@ -37,6 +37,22 @@ test.for(scenarios)('%s executes against isolated workers and records independen
     if (id === 'SC-004') expect(event.replies.map(r => r.status).sort()).toEqual([201, 409]);
     if (id === 'SC-005') expect(new Set(observed.rows.bookings.map(b => b.requestId)).size).toBe(2);
     if (id === 'SC-006') expect(observed).toMatchObject({ refunds: 1, refundedPaise: 50000, available: 10 });
+    if (id === 'SC-008') {
+      const [owner, conflict] = event.requests;
+      expect(conflict?.requestId).toBe(owner?.requestId);
+      expect(conflict?.customerId).not.toBe(owner?.customerId);
+      expect(event.checkpointState).toMatchObject({ bookings: 1, payments: 1, available: 9 });
+      expect(event.replies).toHaveLength(2);
+      if (event.outcome === 'passed') {
+        expect(event.replies[1]?.status).toBe(409);
+        expect(observed).toEqual(event.checkpointState);
+        expect(event.replies[1]?.body).not.toHaveProperty('customerId');
+      } else {
+        expect(record.outcome).toBe('violation');
+        expect(record.violatedInvariants).toContain('requestConflict');
+      }
+      return;
+    }
     // A real fix must be allowed to pass. Check the verdict against the measured effect, not the scenario name.
     if (observed.bookings > event.expected.bookings) {
       expect(record.outcome).toBe('violation');
@@ -67,6 +83,23 @@ test('the oracle accepts a replay of the original ID and rejects a different res
     expect(verify(retry, event.observed, [reply, reply])).toEqual([]);
     expect(verify(retry, event.observed, [reply, { ...reply, body: { ...reply.body, id: 99 } }]))
       .toContain('identicalRetry');
+  });
+
+test('SC-008 rejects another customer receiving the original booking even without a second charge',
+  { timeout: 60_000 }, async ({ onTestFinished }) => {
+    const run = fixture(onTestFinished);
+    const { replies: [owner], observed } = await runScenario(run, 'SC-001', 42);
+    if (!owner || !observed) throw new Error('Missing original booking');
+    const conflict = plan('SC-008', 42);
+    const denied = { requestId: owner.requestId, status: 409, body: { error: 'request_conflict' } };
+    expect(verify(conflict, observed, [owner, denied], observed)).toEqual([]);
+    expect(verify(conflict, observed, [owner, owner], observed)).toContain('requestConflict');
+    const leak = { ...denied, body: { ...denied.body, booking: owner.body } };
+    expect(verify(conflict, observed, [owner, leak], observed)).toContain('requestConflict');
+    expect(verify(conflict, observed, [owner, denied])).toContain('requestConflict');
+    const mutated = { ...observed, available: 8 };
+    expect(verify(conflict, mutated, [owner, denied], observed)).toContain('requestConflict');
+    expect(verify(plan('SC-002', 42), observed, [owner, owner])).toEqual([]);
   });
 
 test('a correct aggregate cannot hide incorrect per-booking charges or missing confirmations',
