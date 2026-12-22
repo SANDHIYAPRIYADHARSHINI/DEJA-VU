@@ -2,7 +2,7 @@
 
 Team Sanshar · DÉJÀ VU · **The Morning After**
 
-This is a foreground Node 24 command, not a service. Use ordinary Windows PowerShell 5.1 in the checkout, on AC power with automatic sleep disabled. Keep one checkout, the baseline and the model configuration unchanged. Install with `npm.cmd ci`. Start Ollama locally (port 11434), check `ollama list`, set `DEJAVU_MODEL=ollama:gemma4:e4b-it-q4_K_M` in `.env` and install Tirion in the [trusted host location](../README.md#integration-boundaries). Do not enable nested generation. Keep `runs/` private. There is no dashboard or paid route.
+This is a foreground Node 24 command, not a service. Use ordinary Windows PowerShell 5.1 in the checkout, on AC power with automatic sleep disabled. Keep one checkout, the baseline and the model configuration unchanged. Install with `npm.cmd ci`. Start Ollama locally (port 11434), check `ollama list`, set `DEJAVU_MODEL=ollama:gemma4:e4b-it-q4_K_M` in `.env` and install Tirion in the [trusted host location](../README.md#integration-boundaries). Do not enable nested generation. Keep raw `runs/` data private. The only publication exception is an individually reviewed [sanitized submission receipt](phase-5.md#submission-evidence). The campaign itself requires no dashboard or paid route. The optional [Phase 5 viewer](phase-5.md) reads existing evidence separately.
 
 ## Measured host smoke
 

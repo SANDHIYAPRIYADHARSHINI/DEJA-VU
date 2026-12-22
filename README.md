@@ -4,7 +4,47 @@
 
 Team Sanshar · WeMakeDevs Night Shift · [Repository](https://github.com/SANDHIYAPRIYADHARSHINI/DEJA-VU)
 
-DÉJÀ VU investigates duplicate requests, interrupted operations, process restarts and inconsistent database states. Phase 3 coordinates **Scout → Echo → Mender → Skeptic** with Omega, Tirion and local Ollama Gemma. The ticket API deliberately mishandles retries. All money movements and confirmations are simulated.
+**Problem.** A ticket purchase commits, the server dies before replying, and the customer retries. The deliberately defective API takes another payment. A quick fix that simply returns the first booking for a repeated request ID can instead expose it to someone else. All charges and confirmations here are simulated.
+
+**Solution.** DÉJÀ VU reproduces these failures against real HTTP workers and SQLite ledgers, groups related violations, proposes an isolated repair and checks it independently against eight scenarios. Omega checkpoints each investigation. The read-only control room shows what happened, what changed and what still requires a human decision.
+
+**Night Shift evidence:** [timestamped smoke log](runs/submission/campaign-7becbf77-abd5-499c-8e12-0b26f7601076.evidence.jsonl) · [dashboard and replay](docs/phase-5.md#recorded-demo) · [pull-the-plug procedure](docs/phase-5.md#pull-the-plug-demonstration) · [seven-hour host procedure](docs/phase-4.md#host-procedure). The published log covers **12 min 24 s**, not an overnight run. A seven-hour campaign and a separate recovery recording are future submission work.
+
+## How an investigation works
+
+```mermaid
+flowchart TD
+    Driver[Campaign driver] --> Omega[Omega durable workflow]
+    Omega <--> Journal[(Private SQLite checkpoints)]
+    Omega --> Scout[Scout: prioritize risks]
+    Gemma[Local Gemma via Ollama] --> Scout
+    Scout --> Echo[Echo: reproduce violations]
+    Echo <--> App[Unchanged booking API and isolated ledgers]
+    Echo --> Mender[Mender: reuse or propose]
+    Memory[(Reviewed repair history)] --> Mender
+    Mender -->|New proposal only| Tirion[Tirion on the host]
+    Tirion --> Candidate[Isolated candidate]
+    Mender -->|Compatible reuse| Candidate
+    Candidate --> Skeptic[Skeptic: independent verification]
+    Skeptic -->|Verdict| Ledger[(Private campaign event ledger)]
+    Omega --> Ledger
+    Cloud[SonarQube Cloud: framework revision] -->|Read-only observation| Ledger
+    Ledger --> Viewer[Local control room]
+    Ledger --> Export[Validated allowlist export]
+    Export --> Demo[Static recorded demo]
+    Export --> Log[Sanitized submission log]
+```
+
+| Agent | Responsibility and boundary |
+| --- | --- |
+| Scout | Uses local Gemma to prioritize risk, then rotates experiments. It cannot remove required scenarios. |
+| Echo | Exercises baseline workers, compares responses and committed database state with the [booking contract](contracts/booking.yaml), and groups reproducible incidents. |
+| Mender | Checks compatible history first. If necessary, asks host Tirion for a structured proposal, validates it and renders a restricted change in isolation. Three generation attempts per incident, not three per restart. |
+| Skeptic | Rechecks scope, all eight controls including SC-008, applicable variations, regressions and typecheck in a fresh verifier tree. It cannot merge a repair. |
+
+Omega's journal replays completed activities after interruption; the campaign log is evidence, not the recovery authority. A reserved but unconfirmed Tirion invocation is not automatically repeated. The separate repair history supplies candidates, never a substitute for Skeptic.
+
+**False Fix Detector:** In **Repair Lab**, compare the historical seven-pass candidate with the later eight-pass candidate. On SC-008, another customer reuses a request ID. Both candidates kept one payment, but the first returned HTTP 201 and disclosed the owner's booking. Skeptic rejected it. The second returned only an HTTP 409 error. A correct balance alone did not prove privacy.
 
 **Phase 3 result: `ACCEPTED_LOCALLY` under `college-fest-v2`.** Host run `adccf3cc-e643-43ef-aee8-a4ce1184177d` found four baseline violations. One Tirion generation produced an isolated candidate that passed **8/8 scenarios, 130/130 regression tests, typecheck and scope checks**. The original app remains defective for demonstrations. The candidate's remote SonarQube gate is pending; it is not eligible for merge.
 
@@ -17,6 +57,10 @@ npm.cmd ci
 npm.cmd run typecheck
 npm.cmd run build
 npm.cmd test
+npm.cmd --prefix dashboard ci
+npm.cmd --prefix dashboard run typecheck
+npm.cmd --prefix dashboard test
+npm.cmd --prefix dashboard run build
 npm.cmd run dev
 ```
 
@@ -30,19 +74,39 @@ npm.cmd run check:tirion
 
 Replace `<run-id>` with the actual ID. `node dist/cli.js probe` runs the built CLI. `daily` asks Omega whether the local probe is due, runs once if due, and exits. The next tick checks the previous scheduled completion in SQLite and refuses to bypass an unfinished run. This is a rolling 24-hour cadence, not a background service, wall-clock cron job or CI schedule. Use one scheduler caller at a time.
 
+## Phase 5 — Autonomous Reliability Control Room
+
+From the installed Node 24 checkout, run `npm.cmd run dashboard` and open [the local control room](http://127.0.0.1:4173). The first launch installs the isolated dashboard dependencies. Browse available local campaigns, inspect the four agents and incident ledgers, compare repair attempts, replay recorded events, print or export The Morning After, and review quality gates. This is a **read-only** viewer, not a campaign launcher. Private run data is not part of a fresh clone. See [Phase 5 usage and data boundaries](docs/phase-5.md).
+
+**Recorded demo (Phase 5.1–5.2):** On the host with private evidence, select one closed campaign and build the static viewer. This example uses a **12-minute smoke**, not an overnight run.
+
+```powershell
+npm.cmd --prefix dashboard ci
+$id = '7becbf77-abd5-499c-8e12-0b26f7601076'
+npm.cmd run demo:export -- $id
+npm.cmd run demo:build
+npm.cmd run demo:preview
+```
+
+Open [the static preview](http://127.0.0.1:4174). It reads one sanitized recording, not the local API. `npm.cmd run submission:export -- $id` separately creates a timestamped, hash-chained receipt under `runs/submission/` for review. Never publish the private run folders. See the [demo, overnight evidence and Omega recovery guide](docs/phase-5.md#recorded-demo).
+
 ## Phase 4 — The Morning After
 
 **Measured host smoke:** On 2026-12-22, campaign `7becbf77-abd5-499c-8e12-0b26f7601076` completed five Omega workflows in 12 min 24 s. Echo and Skeptic executed **112 scenarios across 40 configurations**. The same Phase 3 repair passed five independent local rechecks and **875 regression test executions** (175 per workflow). No new patch was generated. The campaign recorded zero regressions, integration failures or inactivity gaps.
 
 The simulated net payment discrepancy across the baseline fixtures totaled **₹29,000**, compared with **₹0** on the isolated candidate. These are test ledgers, not actual charges or savings. The candidate remains **local only**. This smoke run does not demonstrate six or seven hours of continuous operation.
 
-[Evidence breakdown and overnight campaign guide](docs/phase-4.md#measured-host-smoke) · Run **from host PowerShell**, not a nested Tirion session. Check readiness first. The last two commands below are **alternatives**; the default unattended target is seven hours. Do not run them together.
+### Future overnight campaign — host only
+
+Use **normal host PowerShell**, never a nested Tirion session. Keep the host on AC with sleep disabled, preserve the original evidence tree, install [Tirion in the trusted location](#integration-boundaries) and start Ollama on port 11434. Verify `ollama list` contains `gemma4:e4b-it-q4_K_M`. Set `DEJAVU_MODEL=ollama:gemma4:e4b-it-q4_K_M` in the private `.env` without overwriting existing settings. Run `npm.cmd run campaign:preflight` and inspect model, storage, ownership and integration diagnostics before proceeding.
+
+Only when ready to begin the actual seven-hour experiment, run:
 
 ```powershell
-npm.cmd run campaign:preflight
-npm.cmd run campaign:smoke -- --minutes 10
 npm.cmd run campaign:start -- --hours 7
 ```
+
+Keep the terminal open. Use the [host guide](docs/phase-4.md#host-procedure) for monitoring, graceful stop and interruption recovery. After closure, inspect processing, waits, downtime and gaps, then [export a separate timestamped receipt](docs/phase-5.md#submission-evidence). Never count the smoke or the [advisory recovery drill](docs/phase-5.md#pull-the-plug-demonstration) toward that duration.
 
 Each foreground campaign prints a UUID. Use `campaign:status`, `campaign:stop`, `campaign:resume` or `campaign:report` with `-- <campaign-id>`. Omega journals individual investigations, and cross-run repair memory lives separately under `runs/campaigns/`. Scout rotates through parameterized experiments; Echo runs real SQLite fixtures. Mender looks for audited compatible proposals before asking Tirion for new ones. Skeptic retests them locally. No automatic publication, PR, merge or claim of remote candidate approval. No unattended duration is established by the implementation or the test suite.
 
@@ -155,4 +219,10 @@ See [Phase 1 validation notes](docs/phase-1-validation.md) for the live checkpoi
 
 **SonarQube Cloud:** the repository was connected externally. No scanner properties or analysis workflow were present in this checkout. Check the project's [analysis method](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/automatic-analysis) and latest revision in Cloud before changing anything. Keep automatic analysis if already enabled; do not add a second scanner to CI. No scanner, GitHub Actions workflow or quality gate settings were added. `src/integrations/sonar.ts` requires project- and revision-matched evidence and passing requirements and regressions. It maps the [documented analysis payload](https://docs.sonarsource.com/sonarqube-cloud/discovering-sonarcloud/integrations/webhooks) only after trusted delivery: task `SUCCESS` alone is insufficient without quality gate `OK`. Phase 4 adds separate [read-only Cloud retrieval](docs/phase-4.md#quality-and-human-review) in `src/integrations/sonar-cloud.ts`. The framework project is fixed; `SONAR_TOKEN` is optional for public access. Never treat a missing analysis or a passing local test run as a Cloud gate pass.
 
+**Resolved findings:** `b0f1184` confined booking databases to validated run and scenario identifiers instead of accepting worker-supplied filesystem paths. The Phase 3 SonarQube remediation in `adae244` added safe CLI projections for untrusted receipts and tightened proposal validation. See the [storage](tests/booking-storage.test.ts), [report](tests/phase3-report.test.ts) and [proposal](tests/proposal.test.ts) regression tests. The dashboard's historical passing framework receipt is for `fb02ce6`, not blanket approval for later releases.
+
 **Two separate quality gates:** the [framework's `main` analysis](https://sonarcloud.io/dashboard?id=SANDHIYAPRIYADHARSHINI_DEJA-VU&branch=main) applies only to the framework revision analyzed. Even a passing `main` result cannot approve the generated candidate. That candidate still needs its own authenticated, revision-matched remote result and human approval (`sonarGate: pending`, `mergeEligible: false`). Publishing the framework does not apply the repair or include the private run evidence.
+
+## AI tool disclosure
+
+Team Sanshar used **Tirion as the primary coding tool** for implementation, debugging, tests and release preparation. ChatGPT/Codex assisted with planning, guidance and review, including coding assistance through Tirion. These development tools are distinct from the demonstration runtime: Omega orchestrates the work, local Gemma runs through Ollama, and a separate host Tirion process generated the historical structured repair. The smoke reverified that existing candidate five times; it did **not** generate five new fixes. The recorded demo does not call a model.

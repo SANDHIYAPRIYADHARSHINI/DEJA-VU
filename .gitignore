@@ -38,6 +38,13 @@ credentials*.json
 *.sqlite*
 *.jsonl
 *.ndjson
+
+# Only reviewed, sanitized submission receipts; never the private campaign trees.
+!/runs/submission/
+/runs/submission/*
+!/runs/submission/campaign-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-4[0-9a-f][0-9a-f][0-9a-f]-[89ab][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].evidence.jsonl
+/dashboard/recording/
+/dashboard/demo-dist/
 *.patch
 *.diff
 *.log*
