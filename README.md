@@ -30,6 +30,22 @@ npm.cmd run check:tirion
 
 Replace `<run-id>` with the actual ID. `node dist/cli.js probe` runs the built CLI. `daily` asks Omega whether the local probe is due, runs once if due, and exits. The next tick checks the previous scheduled completion in SQLite and refuses to bypass an unfinished run. This is a rolling 24-hour cadence, not a background service, wall-clock cron job or CI schedule. Use one scheduler caller at a time.
 
+## Phase 4 — The Morning After
+
+**Measured host smoke:** On 2026-12-22, campaign `7becbf77-abd5-499c-8e12-0b26f7601076` completed five Omega workflows in 12 min 24 s. Echo and Skeptic executed **112 scenarios across 40 configurations**. The same Phase 3 repair passed five independent local rechecks and **875 regression test executions** (175 per workflow). No new patch was generated. The campaign recorded zero regressions, integration failures or inactivity gaps.
+
+The simulated net payment discrepancy across the baseline fixtures totaled **₹29,000**, compared with **₹0** on the isolated candidate. These are test ledgers, not actual charges or savings. The candidate remains **local only**. This smoke run does not demonstrate six or seven hours of continuous operation.
+
+[Evidence breakdown and overnight campaign guide](docs/phase-4.md#measured-host-smoke) · Run **from host PowerShell**, not a nested Tirion session. Check readiness first. The last two commands below are **alternatives**; the default unattended target is seven hours. Do not run them together.
+
+```powershell
+npm.cmd run campaign:preflight
+npm.cmd run campaign:smoke -- --minutes 10
+npm.cmd run campaign:start -- --hours 7
+```
+
+Each foreground campaign prints a UUID. Use `campaign:status`, `campaign:stop`, `campaign:resume` or `campaign:report` with `-- <campaign-id>`. Omega journals individual investigations, and cross-run repair memory lives separately under `runs/campaigns/`. Scout rotates through parameterized experiments; Echo runs real SQLite fixtures. Mender looks for audited compatible proposals before asking Tirion for new ones. Skeptic retests them locally. No automatic publication, PR, merge or claim of remote candidate approval. No unattended duration is established by the implementation or the test suite.
+
 ## Phase 3 — local investigation and independent verification
 
 ### Measured host result
@@ -137,6 +153,6 @@ See [Phase 1 validation notes](docs/phase-1-validation.md) for the live checkpoi
 - **Nested PowerShell — failed:** in the coding agent's environment, Tirion 0.5.0.983+a793bae22837 reported `tool-output root claim failed: The handle is invalid. (os error 6)` before returning an answer. The host result does not identify the cause or imply that changing `PATH` fixes this error.
 - **Isolated host repair — accepted locally:** after the earlier rejected guard, host trial `2a79518a-6e2b-497e-b0e9-afb6b06f8283` produced a one-file proposal in one model step. All seven scenarios, 75 regression tests, scope checks and typecheck passed. This was not a complete Omega repair run. The bounded host workflow uses the same launcher and verifier; nested generation is disabled.
 
-**SonarQube Cloud:** the repository was connected externally. No scanner properties or analysis workflow were present in this checkout. Check the project's [analysis method](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/automatic-analysis) and latest revision in Cloud before changing anything. Keep automatic analysis if already enabled; do not add a second scanner to CI. No scanner, GitHub Actions workflow or quality gate settings were added. `src/integrations/sonar.ts` requires project- and revision-matched evidence and passing requirements and regressions. It maps the [documented analysis payload](https://docs.sonarsource.com/sonarqube-cloud/discovering-sonarcloud/integrations/webhooks) only after trusted delivery: task `SUCCESS` alone is insufficient without quality gate `OK`. It does not receive, fetch or authenticate evidence yet. `SONAR_PROJECT_KEY` and `SONAR_TOKEN` are reserved for a future read-only integration. Never treat a missing analysis or a passing local test run as a Cloud gate pass.
+**SonarQube Cloud:** the repository was connected externally. No scanner properties or analysis workflow were present in this checkout. Check the project's [analysis method](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/automatic-analysis) and latest revision in Cloud before changing anything. Keep automatic analysis if already enabled; do not add a second scanner to CI. No scanner, GitHub Actions workflow or quality gate settings were added. `src/integrations/sonar.ts` requires project- and revision-matched evidence and passing requirements and regressions. It maps the [documented analysis payload](https://docs.sonarsource.com/sonarqube-cloud/discovering-sonarcloud/integrations/webhooks) only after trusted delivery: task `SUCCESS` alone is insufficient without quality gate `OK`. Phase 4 adds separate [read-only Cloud retrieval](docs/phase-4.md#quality-and-human-review) in `src/integrations/sonar-cloud.ts`. The framework project is fixed; `SONAR_TOKEN` is optional for public access. Never treat a missing analysis or a passing local test run as a Cloud gate pass.
 
 **Two separate quality gates:** the [framework's `main` analysis](https://sonarcloud.io/dashboard?id=SANDHIYAPRIYADHARSHINI_DEJA-VU&branch=main) applies only to the framework revision analyzed. Even a passing `main` result cannot approve the generated candidate. That candidate still needs its own authenticated, revision-matched remote result and human approval (`sonarGate: pending`, `mergeEligible: false`). Publishing the framework does not apply the repair or include the private run evidence.

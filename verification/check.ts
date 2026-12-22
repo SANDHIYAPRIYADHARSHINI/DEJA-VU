@@ -46,14 +46,13 @@ function matchesBooking(reply: Reply, state: State, status: string) {
 }
 
 function privateConflict(plan: Plan, state: State, replies: Reply[]) {
-  const [initial, conflict] = replies;
-  if (replies.length !== 2 || !initial || !conflict || !matchesBooking(initial, state, 'confirmed') ||
-      conflict.requestId !== plan.second.requestId || conflict.status !== contract.invariants.requestConflict.status) return false;
+  const [initial, ...conflicts] = replies;
+  if (conflicts.length !== plan.parameters.conflicts || !initial || !matchesBooking(initial, state, 'confirmed')) return false;
   // The API currently has one generic 409 path. Never accept booking data,
   // even alongside an error or when the ledger itself is unchanged.
-  const { body } = conflict;
-  return Object.keys(body).length === 1 && typeof body.error === 'string' &&
-    ['request_conflict', 'request_id_conflict', 'idempotency_conflict', 'conflict', 'sold_out'].includes(body.error);
+  return conflicts.every(({ body, requestId, status }) => requestId === plan.second.requestId &&
+    status === contract.invariants.requestConflict.status && Object.keys(body).length === 1 && typeof body.error === 'string' &&
+    ['request_conflict', 'request_id_conflict', 'idempotency_conflict', 'conflict', 'sold_out'].includes(body.error));
 }
 
 function validResponses(plan: Plan, state: State, replies: Reply[]) {
@@ -61,14 +60,16 @@ function validResponses(plan: Plan, state: State, replies: Reply[]) {
   const successes = replies.filter(reply => matchesBooking(reply, state, 'confirmed'));
   if (plan.scenarioId === 'SC-004') {
     const rejected = replies.filter(r => r.status === contract.invariants.bookingResponse.soldOut && r.body.error === 'sold_out');
-    return successes.length === 1 && rejected.length === 1 && rejected[0]?.requestId !== successes[0]?.requestId;
+    return successes.length === plan.expected.bookings && rejected.length === plan.requests.length - successes.length &&
+      replies.length === plan.requests.length && replies.every((r, i) => r.requestId === plan.requests[i]?.requestId);
   }
-  const count = ['SC-002', 'SC-005', 'SC-007'].includes(plan.scenarioId) ? 2 : 1;
-  return replies.length === count && successes.length === count;
+  const count = plan.parameters.purchases + plan.parameters.retries - Number(plan.scenarioId === 'SC-003');
+  return replies.length === count && successes.length === count && replies.every((r, i) =>
+    r.requestId === (plan.requests[i] ?? plan.first).requestId);
 }
 
-function validCancellations(replies: Reply[], state: State) {
-  return replies.length === 3 && replies.slice(1).every(reply =>
+function validCancellations(replies: Reply[], state: State, count: number) {
+  return replies.length === count + 1 && replies.slice(1).every(reply =>
     reply.body.id === replies[0]?.body.id && matchesBooking(reply, state, 'cancelled'));
 }
 
@@ -85,7 +86,7 @@ export function verify(plan: Plan, state: State, replies: Reply[], checkpoint?: 
   if (!booked) violations.add('oneBooking');
   if (!successful) violations.add('bookingResponse');
   if (scenarioId === 'SC-005' && (!successful || !booked)) violations.add('subsequentBooking');
-  if (scenarioId === 'SC-006' && !validCancellations(replies, state)) violations.add('cancellation');
+  if (scenarioId === 'SC-006' && !validCancellations(replies, state, plan.parameters.cancellations)) violations.add('cancellation');
   if (scenarioId === 'SC-008' && (!successful || !booked || !validCheckpoint(plan, checkpoint) ||
       !isDeepStrictEqual(JSON.parse(JSON.stringify(checkpoint)), JSON.parse(JSON.stringify(state))))) {
     violations.add('requestConflict');

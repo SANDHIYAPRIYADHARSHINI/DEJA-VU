@@ -38,6 +38,8 @@ credentials*.json
 *.sqlite*
 *.jsonl
 *.ndjson
+*.patch
+*.diff
 *.log*
 logs/
 *.dump

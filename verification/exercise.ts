@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
 import type { Plan, Purchase, Scenario } from './contract.ts';
@@ -5,8 +6,8 @@ import { databasePath, requireScenario, runDirectory } from './storage.ts';
 import type { Reply } from './check.ts';
 import { inspect, type State } from './state.ts';
 
-function launch(runId: string, id: Scenario, pause = false) {
-  const setup = { scenarioId: requireScenario(id), pause };
+function launch(runId: string, id: Scenario, capacity: number, pause = false) {
+  const setup = { scenarioId: requireScenario(id), pause, capacity };
   const child = fork(new URL('./worker.ts', import.meta.url), [], {
     cwd: runDirectory(runId),
     execArgv: [], timeout: 60_000, killSignal: 'SIGKILL', stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
@@ -74,15 +75,26 @@ async function interrupted(runId: string, plan: Plan, trace: Trace, start: Start
     const result = await pending;
     if (!('error' in result) || !(result.error instanceof TypeError)) throw new Error('Expected a dropped connection');
     trace.checkpointState = inspect(databasePath(runId, plan.scenarioId));
-    trace.replies.push(await post(await start().ready(), first));
+    let current = start();
+    let address = await current.ready();
+    for (let i = 0; i < plan.parameters.retries; i++) {
+      if (i > 0 && i < plan.parameters.restarts) {
+        await current.stop();
+        current = start();
+        address = await current.ready();
+      }
+      trace.replies.push(await post(address, first));
+    }
   } else {
     trace.failureCheckpoint = 'response_held_until_retry';
     trace.checkpointState = inspect(databasePath(runId, plan.scenarioId));
-    const retry = await post(base, first);
+    if (plan.parameters.delayMs) await delay(plan.parameters.delayMs);
+    const retries = [];
+    for (let i = 0; i < plan.parameters.retries; i++) retries.push(await post(base, first));
     server.child.send('release');
     const delayed = await pending;
     if ('error' in delayed) throw delayed.error;
-    trace.replies.push(delayed.reply, retry);
+    trace.replies.push(delayed.reply, ...retries);
   }
 }
 
@@ -90,7 +102,7 @@ export async function exercise(runId: string, plan: Plan, trace: Trace) {
   const { first, scenarioId } = plan;
   const workers: ReturnType<typeof launch>[] = [];
   function start(pause?: boolean) {
-    const worker = launch(runId, scenarioId, pause);
+    const worker = launch(runId, scenarioId, plan.parameters.capacity, pause);
     workers.push(worker);
     if (worker.child.pid) trace.pids.push(worker.child.pid);
     return worker;
@@ -103,21 +115,20 @@ export async function exercise(runId: string, plan: Plan, trace: Trace) {
     const base = await start().ready();
     if (scenarioId === 'SC-004') {
       const peer = await start().ready();
-      trace.replies.push(...await Promise.all([post(base, first), post(peer, plan.second)]));
+      trace.replies.push(...await Promise.all(plan.requests.map((request, i) => post(i % 2 ? peer : base, request))));
       return;
     }
     const initial = await post(base, first);
     trace.replies.push(initial);
-    if (scenarioId === 'SC-002') trace.replies.push(await post(base, first));
+    for (let i = 0; i < plan.parameters.retries; i++) trace.replies.push(await post(base, first));
     if (scenarioId === 'SC-008') {
       trace.checkpointAt = new Date().toISOString();
       trace.checkpointState = inspect(databasePath(runId, scenarioId));
     }
-    if (scenarioId === 'SC-005' || scenarioId === 'SC-008') trace.replies.push(await post(base, plan.second));
+    for (const request of plan.requests.slice(1)) trace.replies.push(await post(base, request));
     if (scenarioId === 'SC-006' && Number.isSafeInteger(initial.body.id)) {
       const suffix = `/${initial.body.id}/cancel`;
-      trace.replies.push(await post(base, first, suffix));
-      trace.replies.push(await post(base, first, suffix));
+      for (let i = 0; i < plan.parameters.cancellations; i++) trace.replies.push(await post(base, first, suffix));
     }
   } finally {
     await Promise.all(workers.map(worker => worker.stop()));

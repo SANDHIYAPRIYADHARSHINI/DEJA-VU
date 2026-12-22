@@ -1,15 +1,15 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { contract, scenarios, type Scenario } from '../verification/contract.ts';
+import { contract, encode, scenarios, type Scenario } from '../verification/contract.ts';
 import { ask, liveProvider } from '../src/integrations/omega.ts';
 import type { AgentName } from '../src/contracts/index.ts';
 import { logEvent } from '../src/reporting/jsonl.ts';
 import { digest, model, read, regular, root, runPath, sample, save, storage, uuid, verified } from './files.ts';
 import type { Evidence } from './skeptic.ts';
 
-export function analyst(runId: string) {
+export function analyst(runId: string, timeoutMs = 180_000) {
   const dir = runPath(runId);
-  const provider = liveProvider({ DEJAVU_MODEL: model }, 180_000);
+  const provider = liveProvider({ DEJAVU_MODEL: model }, timeoutMs);
   return async (agent: AgentName, activity: string, instructions: string, input: unknown) => {
     const path = join(dir, `${activity}.model.json`);
     const key = digest(JSON.stringify({ model, instructions, input }));
@@ -99,7 +99,7 @@ export function groupIncidents(events: Evidence[]) {
     const id = `INC-${digest(`${contract.id}:${applicationRevision}:${key}`).slice(7, 23)}`;
     const violatedInvariants = [...new Set(evidence.flatMap(e => e.violatedInvariants))];
     return { id, contractId: contract.id, applicationRevision, scenarioIds: evidence.map(e => e.scenarioId),
-      reproduce: evidence.map(e => `npm.cmd run scenario -- ${e.scenarioId} ${e.seed}`),
+      reproduce: evidence.map(e => `npm.cmd run scenario -- ${e.scenarioId} ${e.seed}${e.parameters ? ` ${encode(e.parameters)}` : ''}`),
       expected: evidence.map(e => e.expected), observed: evidence.map(e => e.observed), violatedInvariants,
       severity: violatedInvariants.includes('paidTotal') ? 'critical' : 'high', evidence };
   });

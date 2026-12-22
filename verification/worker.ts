@@ -7,12 +7,16 @@ import { requireScenario, workerDatabase } from './storage.ts';
 if (process.argv.length !== 2 || !process.send) throw new Error('Expected a worker with no arguments and an IPC parent');
 const [setup]: unknown[] = await once(process, 'message');
 if (!setup || typeof setup !== 'object' || !('scenarioId' in setup) || !('pause' in setup) ||
-    typeof setup.pause !== 'boolean' || Object.keys(setup).length !== 2) {
+    typeof setup.pause !== 'boolean' || Object.keys(setup).some(key => !['scenarioId', 'pause', 'capacity'].includes(key))) {
   throw new Error('Invalid worker configuration');
 }
 const id = requireScenario(setup.scenarioId);
 const pause = setup.pause;
-const db = openStore(workerDatabase(id), scenarioCapacity(id));
+const capacity = 'capacity' in setup ? setup.capacity : scenarioCapacity(id);
+if (typeof capacity !== 'number' || !Number.isSafeInteger(capacity) || capacity < 1 || capacity > 32) {
+  throw new Error('Invalid worker configuration');
+}
+const db = openStore(workerDatabase(id), capacity);
 let paused = false;
 const app = createApp(db, async requestId => {
   if (!pause || paused) return;
