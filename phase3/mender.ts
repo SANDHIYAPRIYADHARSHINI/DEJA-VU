@@ -97,7 +97,7 @@ export function reconcile(dir: string): Attempt | undefined {
   return saved;
 }
 
-export function mend(dir: string, evidence: RepairInput, previous: string[] = [], round: Round = { number: 1, feedback: [] }): Attempt {
+export function mend(dir: string, evidence: RepairInput, previous: string[] = [], round?: Round): Attempt {
   baseline();
   const saved = reconcile(dir);
   if (saved) return saved;

@@ -51,6 +51,38 @@ test.for(invalid)('rejects %s with the same rule before any insertion', ([rule, 
   expect(() => insertion(fragment)).toThrow(problem!);
 });
 
+test('only unmodified const declarations qualify, including inside nested blocks', () => {
+  expect(validateGuard(`{ ${falseFix} }`)).toBe(true);
+  for (const keyword of ['var', 'let', 'using', 'await using', 'export const', 'declare const']) {
+    expect(guardProblem(declaration.replace('const', keyword))).toMatch(/^CONST_ONLY/);
+  }
+});
+
+test('SQL scanner accepts bounded booking lookups and keeps bindings paired with placeholders', () => {
+  for (const sql of ['SELECT * FROM bookings', 'select id, customerId FROM bookings LIMIT 1',
+    'SELECT *FROM bookings', 'SELECT   id\nFROM\tbookings']) {
+    expect(validateGuard(`const x = db.prepare(\`${sql}\`).get();`)).toBe(true);
+  }
+  for (const op of ['=', '<>', '!=', '<', '<=', '>', '>=', '==']) {
+    const sql = `SELECT id,requestId FROM bookings WHERE requestId${op}? AND customerId = ? LIMIT 1`;
+    expect(validateGuard(`const x = db.prepare('${sql}').get(requestId, customerId);`)).toBe(true);
+    expect(guardProblem(`const x = db.prepare('${sql}').get(requestId);`)).toMatch(/^SQL_SCOPE/);
+  }
+});
+
+test('SQL scanner rejects ambiguous projections, malformed predicates and scope escapes', () => {
+  for (const sql of ['SELECT id, FROM bookings', 'SELECT FROM bookings', 'SELECT * FROM bookingsX',
+    'SELECT id FROM payments UNION SELECT id FROM bookings', 'SELECT * FROM bookings JOIN payments',
+    'SELECT * FROM bookings, payments', 'SELECT * FROM bookings UNION SELECT id FROM payments',
+    'SELECT * FROM bookings WHERE requestId = ? OR 1=1', 'SELECT * FROM bookings WHERE id = ? AND',
+    'SELECT * FROM bookings WHERE requestId = ?1', 'SELECT random() FROM bookings', 'SELECT b.id FROM bookings',
+    'SELECT * FROM bookings -- comment', 'SELECT "id" FROM bookings', `SELECT ${' '.repeat(1800)}not_a_lookup`,
+    `SELECT ${'id, '.repeat(430)}FROM payments`]) {
+    const args = sql.includes('?') ? 'requestId' : '';
+    expect(guardProblem(`const x = db.prepare(\`${sql}\`).get(${args});`)).toMatch(/^SQL_SCOPE/);
+  }
+});
+
 test('locations identify the forbidden node without exposing rejected source', () => {
   const fragment = `${declaration}\r\nif (previous) {\r\n  return sensitiveIdentifier;\r\n}`;
   const problem = guardProblem(fragment)!;

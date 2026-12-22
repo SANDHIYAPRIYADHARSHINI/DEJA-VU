@@ -5,6 +5,7 @@ import { baseline, runPath, save } from './files.ts';
 import { executionMode, mend } from './mender.ts';
 import { correctiveRounds } from './corrections.ts';
 import { verifyAttempt } from './skeptic.ts';
+import { attemptReport, verdictReport } from './report.ts';
 
 executionMode('host');
 baseline();
@@ -18,11 +19,11 @@ console.log(JSON.stringify({ runId, bookingRun: event.runId }));
 const attempt = correctiveRounds(round => {
   const folder = round.number === 1 ? 'trial' : `trial-${round.number}`;
   const result = mend(join(dir, folder), incident, [], round);
-  const { status, exitCode, modelSteps, diagnostic, durationMs, responseDigest } = result;
-  console.log(JSON.stringify({ number: round.number, folder, status, exitCode, modelSteps, diagnostic, durationMs, responseDigest }));
+  console.log(JSON.stringify({ ...attemptReport(result), number: round.number, folder }));
   return { ...result, folder, number: round.number };
 });
 const verdict = verifyAttempt(join(dir, attempt.folder), attempt);
 save(join(dir, 'verdict.json'), verdict);
-console.log(JSON.stringify({ runId, bookingRun: event.runId, attempt, outcome: verdict.outcome, reasons: verdict.reasons }));
+console.log(JSON.stringify({ runId, bookingRun: event.runId, folder: attempt.folder,
+  attempt: attemptReport(attempt), ...verdictReport(verdict) }));
 if (verdict.outcome !== 'ACCEPTED_LOCALLY') process.exitCode = 1;

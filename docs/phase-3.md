@@ -102,7 +102,7 @@ ollama ps
 npm.cmd run autonomous:host
 ```
 
-Optionally run `ollama ps` in another terminal during Mender to inspect the actual loaded context and memory. No permanent environment or server change is needed. Use the new UUID in the inspection commands below. Check `attempts[].initialization` for requested context and byte counts, and `attempts[].diagnostic` for classified causes, reported token or memory figures and HTTP status when available. Unrecognized errors are withheld. Raw CLI output, home paths, prompts and credentials are not persisted by the diagnostic handler. An unavailable integration still stops without consuming corrective generations.
+Optionally run `ollama ps` in another terminal during Mender to inspect the actual loaded context and memory. No permanent environment or server change is needed. Use the new UUID in the inspection commands below. In the private `summary.json`, check `attempts[].initialization` for requested context and byte counts, and `attempts[].diagnostic` for classified causes, reported token or memory figures and HTTP status when available. Unrecognized errors are withheld. Raw CLI output, home paths, prompts and credentials are not persisted by the diagnostic handler. An unavailable integration still stops without consuming corrective generations.
 
 ## False Fix Detector demo: escalation after three attempts
 
@@ -164,7 +164,7 @@ From the checkout root **outside Tirion**, with the same standard Tirion install
 npm.cmd run autonomous:host
 ```
 
-This creates a new workflow UUID and requests fresh generation only for a reproducible incident. It does not load the trial's patch, apply a change to the checkout, publish, scan or merge. Allow time for local model calls and candidate tests. The summary names the attempt receipt and patch relative to `runs/autonomous/<id>/`. Inspect `verification`, `sonarGate` and `mergeEligible` rather than inferring success from model output.
+This creates a new workflow UUID and requests fresh generation only for a reproducible incident. It does not load the trial's patch, apply a change to the checkout, publish, scan or merge. Allow time for local model calls and candidate tests. The private `summary.json` names the attempt receipt and patch relative to `runs/autonomous/<id>/`. Terminal reports show allowlisted IDs, status, scenario metrics, invariant names, attempt and test counts, and diagnostic categories. Raw diagnostics, model text, request and customer data, paths, guard source and proposal JSON stay out of CLI output. Use the private receipts for detailed investigation. Inspect `verification`, `sonarGate` and `mergeEligible` rather than inferring success from model output.
 
 ```powershell
 # Replace this value with the new workflow UUID, not a booking or isolated trial UUID.

@@ -41,7 +41,7 @@ function priorIncidents() {
       if (/^INC-[a-f0-9]{16}$/.test(record.id) && record.applicationRevision === verified) ids.add(record.id);
     }
   }
-  return [...ids].sort();
+  return [...ids].sort((a, b) => a.localeCompare(b, 'en'));
 }
 
 function findings() {

@@ -11,6 +11,38 @@ function issue(node: ts.Node, rule: string, message: string) {
   return `${rule} at ${line + 1}:${character + 1}: ${message}`;
 }
 
+const bookingColumns = new Set(['id', 'requestid', 'customerid', 'eventid', 'amountpaise', 'status']);
+const comparisons = new Set(['=', '==', '<>', '!=', '<', '>', '<=', '>=']);
+
+function projection(tokens: string[]) {
+  if (tokens.length === 1 && tokens[0] === '*') return true;
+  return tokens.length % 2 === 1 && tokens.every((token, i) =>
+    i % 2 === 0 ? bookingColumns.has(token) : token === ',');
+}
+
+function boundPredicates(tokens: string[], bindings: number) {
+  if (!tokens.length) return bindings === 0;
+  // Each binding consumes WHERE/AND/OR, a column, a comparison and a placeholder.
+  if (tokens[0] !== 'where' || tokens.length !== 4 * bindings) return false;
+  for (let i = 0; i < tokens.length; i += 4) {
+    if (i > 0 && tokens[i] !== 'and' && tokens[i] !== 'or') return false;
+    if (!bookingColumns.has(tokens[i + 1]!) || !comparisons.has(tokens[i + 2]!) || tokens[i + 3] !== '?') return false;
+  }
+  return true;
+}
+
+// The enclosing guard is capped at 2,000 characters. Consume whole words,
+// comparisons or individual punctuation once; never skip unknown syntax.
+function bookingLookup(sql: string, bindings: number) {
+  if (!/^select\s/i.test(sql)) return false;
+  const tokens: string[] = sql.toLowerCase().match(/\w+|<>|!=|<=|>=|==|\S/g) ?? [];
+  const from = tokens.indexOf('from');
+  if (from < 2 || tokens[from + 1] !== 'bookings' || !projection(tokens.slice(1, from))) return false;
+  let end = tokens.length;
+  if (tokens.at(-2) === 'limit' && tokens.at(-1) === '1') end -= 2;
+  return boundPredicates(tokens.slice(from + 2, end), bindings);
+}
+
 function queryProblem(node: ts.Expression): string | undefined {
   if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression) ||
       node.expression.name.text !== 'get' || node.typeArguments || node.questionDotToken || node.expression.questionDotToken) {
@@ -24,8 +56,8 @@ function queryProblem(node: ts.Expression): string | undefined {
   const sql = prepare.arguments[0]!;
   if (!ts.isStringLiteralLike(sql)) return issue(sql, 'SQL_LITERAL', 'Use a single literal, not variables, interpolation or concatenation.');
   if (sql.text.includes(';')) return issue(sql, 'SQL_SEMICOLON', 'Remove the semicolon inside the SQL literal; end the TypeScript statement outside it.');
-  if (!/^SELECT\s+[\w*,\s]+\bFROM\s+bookings\b[\w\s?=<>!,]*$/i.test(sql.text)) {
-    return issue(sql, 'SQL_SCOPE', 'Start with SELECT columns FROM bookings. No other table, SQL semicolon, quotes, dots, parentheses or functions. Use ? placeholders.');
+  if (!bookingLookup(sql.text, node.arguments.length)) {
+    return issue(sql, 'SQL_SCOPE', 'Use SELECT columns FROM bookings with optional bound comparisons. Use one ? per binding and no other table, quotes, dots, parentheses or functions.');
   }
   for (const arg of node.arguments) {
     if (!ts.isIdentifier(arg) || !['customerId', 'eventId', 'requestId'].includes(arg.text)) {
@@ -35,7 +67,9 @@ function queryProblem(node: ts.Expression): string | undefined {
 }
 
 function declarationProblem(statement: ts.VariableStatement, locals: Set<string>) {
-  if (statement.modifiers || !(statement.declarationList.flags & ts.NodeFlags.Const)) {
+  // AwaitUsing shares the Const flag. Check the actual declaration keyword,
+  // independent of other context flags on the declaration list.
+  if (statement.modifiers || statement.declarationList.getFirstToken()?.kind !== ts.SyntaxKind.ConstKeyword) {
     return issue(statement, 'CONST_ONLY', 'Use const with no modifiers, not let, var or export.');
   }
   for (const decl of statement.declarationList.declarations) {

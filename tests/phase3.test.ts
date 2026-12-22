@@ -190,6 +190,9 @@ test('independent ledger verification detects drift and groups only measured ret
       expect(input.reproduce).toBe('npm.cmd run scenario -- SC-003 42');
       expect(input.event).toEqual(events[0]);
       const prompt = repairPrompt(input, { number: 1, feedback: [] });
+      expect(repairPrompt(input)).toEqual(prompt);
+      expect(repairPrompt({ ...input, feedback: ['prior observation'] }).text).toContain('prior observation');
+      expect(repairPrompt(input).text).not.toContain('prior observation');
       expect(prompt.promptBytes).toBe(Buffer.byteLength(prompt.text));
       expect(prompt.promptBytes).toBeLessThan(6500);
       for (const id of incident.scenarioIds) expect(prompt.text).toContain(id);
@@ -219,6 +222,16 @@ test('independent ledger verification detects drift and groups only measured ret
     }
     expect(() => confirmBaseline(events.slice(1))).toThrow('Incomplete');
   });
+
+test('Scout orders distinct incident references alphabetically regardless of run or record order', ({ onTestFinished }) => {
+  const dir = runPath(randomUUID(), true);
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  const refs = ['INC-ffffffffffffffff', 'INC-000000000000000a', 'INC-0000000000000001'];
+  const records = [...refs, refs[0]].map(id => ({ id, applicationRevision: verified }));
+  writeFileSync(join(dir, 'incidents.json'), JSON.stringify(records));
+  const ordered = survey().previousIncidentRefs.filter(id => refs.includes(id));
+  expect(ordered).toEqual([refs[2], refs[1], refs[0]]);
+});
 
 test('legacy and advisory runs stay read-only and host execution rejects nested sessions', () => {
   expect(executionMode(undefined, {})).toBe('advisory');
