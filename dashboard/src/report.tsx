@@ -156,7 +156,7 @@ export function Report({ c }: View) {
   const s = c.stats;
   const scenarios = [
     ...new Set(c.events.flatMap((e) => (e.observation ? [e.observation.scenario] : []))),
-  ].sort();
+  ].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
   const report = {
     title: 'The Morning After',
     campaign: c.id,

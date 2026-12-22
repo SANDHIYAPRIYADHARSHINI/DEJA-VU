@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { root } from '../../phase3/files.ts';
+import { scenarios } from '../../verification/contract.ts';
 import { create, ledger } from '../../phase3/campaign/storage.ts';
 import { snapshot } from '../server/data.ts';
 import { Overview, series } from '../src/overview.tsx';
@@ -89,6 +90,8 @@ test.skipIf(!existsSync(join(runs, 'campaigns', smoke)))(
     const report = renderToStaticMarkup(<Report c={c} go={go} />);
     expect(report).toContain('Smoke test');
     expect(report).toContain('875');
+    const tags = Array.from(report.matchAll(/<code>(SC-\d{3})<\/code>/g), (match) => match[1]);
+    expect(tags).toEqual(scenarios);
     expect(report).not.toContain('overnight');
     const lab = renderToStaticMarkup(<Lab c={c} go={go} seq={1} />);
     if (c.falseFix) expect(lab).toContain('HTTP 201 instead of 409');

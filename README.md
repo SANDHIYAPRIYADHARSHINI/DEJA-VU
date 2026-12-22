@@ -221,6 +221,8 @@ See [Phase 1 validation notes](docs/phase-1-validation.md) for the live checkpoi
 
 **Resolved findings:** `b0f1184` confined booking databases to validated run and scenario identifiers instead of accepting worker-supplied filesystem paths. The Phase 3 SonarQube remediation in `adae244` added safe CLI projections for untrusted receipts and tightened proposal validation. See the [storage](tests/booking-storage.test.ts), [report](tests/phase3-report.test.ts) and [proposal](tests/proposal.test.ts) regression tests. The dashboard's historical passing framework receipt is for `fb02ce6`, not blanket approval for later releases.
 
+**Phase 5 follow-up:** Cloud rejected `31dcb96` on reliability rule `typescript:S2871`. The Morning Report now sorts observed scenario IDs explicitly by numeric order. The same review identified `typescript:S7737` in Skeptic: a shared factory now creates a fresh seed-42 control for each default check and each suite entry. Explicit variations, rejection rules and the independent verification boundary are unchanged.
+
 **Two separate quality gates:** the [framework's `main` analysis](https://sonarcloud.io/dashboard?id=SANDHIYAPRIYADHARSHINI_DEJA-VU&branch=main) applies only to the framework revision analyzed. Even a passing `main` result cannot approve the generated candidate. That candidate still needs its own authenticated, revision-matched remote result and human approval (`sonarGate: pending`, `mergeEligible: false`). Publishing the framework does not apply the repair or include the private run evidence.
 
 ## AI tool disclosure

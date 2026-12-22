@@ -23,6 +23,10 @@ export function verdict(outcome: Outcome, reasons: string[], results: Evidence[]
 
 export type Configuration = { scenarioId: Scenario; seed: number; parameters?: Parameters };
 
+function control(scenarioId: Scenario): Configuration {
+  return { scenarioId, seed: 42 };
+}
+
 function checkConfig(event: Evidence, config: Configuration) {
   const { scenarioId, seed, parameters } = config;
   const fixture = plan(scenarioId, seed, parameters);
@@ -43,7 +47,7 @@ export function confirmBaseline(events: Evidence[], configurations?: Configurati
   for (const [index, event] of events.entries()) {
     const { scenarioId, runId, checkpointState, replies } = event;
     const stored = JSON.parse(read(evidencePath(runId)));
-    const fixture = checkConfig(event, configurations ? configurations[index]! : { scenarioId, seed: 42 });
+    const fixture = checkConfig(event, configurations ? configurations[index]! : control(scenarioId));
     const current = inspect(databasePath(runId, scenarioId));
     const violations = verify(fixture, current, replies, checkpointState);
     // SQLite returns null-prototype records. Compare their JSON values, not prototypes or key order.
@@ -100,7 +104,7 @@ function reference(check: string, config: Configuration) {
   return join(check, 'runs', `${config.scenarioId}${suffix}.json`);
 }
 
-export function checkScenario(check: string, id: Scenario, candidate: string, config: Configuration = { scenarioId: id, seed: 42 }): Evidence {
+export function checkScenario(check: string, id: Scenario, candidate: string, config: Configuration = control(id)): Evidence {
   if (config.scenarioId !== id) throw new Error('Scenario mismatch');
   const path = reference(check, config);
   if (!regular(path, true)) {
@@ -169,7 +173,7 @@ export function evaluate(results: Evidence[], tests?: Regression, extra: Configu
 // Read-only reconciliation: never regenerate a missing database or rerun a
 // regression command to justify a previously journaled acceptance.
 function suite(extra: Configuration[]): Configuration[] {
-  return [...scenarios.map(scenarioId => ({ scenarioId, seed: 42 })), ...extra];
+  return [...scenarios.map(control), ...extra];
 }
 
 export function confirmAcceptance(dir: string, attempt: Attempt, decision: Verdict, extra: Configuration[] = [], destination = dir) {
