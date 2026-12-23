@@ -51,6 +51,10 @@ export function getBooking(db: DatabaseSync, id: number | bigint) {
 // Intentionally incomplete baseline: records the request ID but treats each delivery as a new purchase.
 export function book(db: DatabaseSync, requestId: string, customerId: string, eventId: string) {
   return transaction(db, () => {
+    const match1 = db.prepare('SELECT * FROM bookings WHERE requestId = ? AND customerId = ? AND eventId = ?').get(requestId, customerId, eventId);
+    if (match1) return match1;
+    const match2 = db.prepare('SELECT * FROM bookings WHERE requestId = ?').get(requestId);
+    if (match2) return undefined;
     const event = db.prepare(`UPDATE inventory SET available = available - 1
       WHERE eventId = ? AND available > 0 RETURNING pricePaise`).get(eventId);
     if (!event) return undefined;
