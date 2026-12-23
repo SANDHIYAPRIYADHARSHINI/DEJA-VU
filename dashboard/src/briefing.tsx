@@ -2,6 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Copy, Square, Volume2 } from 'lucide-react';
 import { duration, money, runLabel, type View } from './common.tsx';
 
+export function spokenDuration(ms: number) {
+  const display = duration(ms);
+  if (display.endsWith(' ms')) return `${ms} milliseconds`;
+  return display.replace('s', ' seconds').replace('m ', ' minutes ').replace('h ', ' hours ');
+}
+
 export function handover(c: View['c']) {
   const s = c.stats;
   const duplicate = c.events.some(
@@ -76,9 +82,7 @@ export function Briefing({ c, go }: View) {
           lines
             .join('. ')
             .replaceAll('₹', 'rupees ')
-            .replace(/(\d+)h /g, '$1 hours ')
-            .replace(/(\d+)m /g, '$1 minutes ')
-            .replace(/(\d+)s recorded/g, '$1 seconds recorded')
+            .replace(duration(c.stats.runtime), spokenDuration(c.stats.runtime))
             .replaceAll('..', '.'),
       );
       speech.lang = 'en-IN';

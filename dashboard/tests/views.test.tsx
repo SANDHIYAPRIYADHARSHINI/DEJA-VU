@@ -1,4 +1,4 @@
-import { handover } from '../src/briefing.tsx';
+import { handover, spokenDuration } from '../src/briefing.tsx';
 import { expect, test } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
@@ -15,6 +15,12 @@ import { Gates, Report } from '../src/report.tsx';
 import { duration, money } from '../src/common.tsx';
 
 const go = () => {};
+test('speech expands only the measured duration, from partial seconds to a full shift', () => {
+  expect(spokenDuration(500)).toBe('500 milliseconds');
+  expect(spokenDuration(12500)).toBe('12.5 seconds');
+  expect(spokenDuration(744027)).toBe('12 minutes 24 seconds');
+  expect(spokenDuration(25209979)).toBe('7 hours 0 minutes 09 seconds');
+});
 test('all seven views render incomplete evidence without manufacturing activity or approval', () => {
   const temp = mkdtempSync(join(tmpdir(), 'control-room-ui-'));
   try {
