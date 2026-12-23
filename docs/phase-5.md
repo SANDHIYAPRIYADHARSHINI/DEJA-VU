@@ -39,7 +39,7 @@ React, Recharts, Lucide, Vite, CSS, tests and the dashboard lockfile live under 
 Use the original host, Node 24 and PowerShell from the repository root. A fresh checkout needs `npm.cmd ci` and `npm.cmd --prefix dashboard ci` before exporting. A submission JSONL file cannot reconstruct private campaign evidence.
 
 ```powershell
-$id = '7becbf77-abd5-499c-8e12-0b26f7601076'
+$id = '926f7113-06f3-49c2-bc52-79e27ca4a224'
 npm.cmd run demo:export -- $id
 npm.cmd run demo:build
 npm.cmd run demo:preview
@@ -51,11 +51,19 @@ The exporter verifies the original ledger against its state, projects known fiel
 
 `dashboard/recording/selection.json` is an ignored staging file. The build revalidates its schema and checksum before emitting `dashboard/demo-dist/`: only `index.html`, `evidence.json`, bundled JS, CSS and fonts. The browser fetches the same-origin recording once without credentials or API fallback. No discovery, refresh polling, remote fonts, Ollama, Omega, Tirion or other backend is needed. Hash navigation keeps the seven views on a single static page.
 
-**Presentation path:** Overview → Agent Observatory → Incidents → Repair Lab → Evidence Replay → Morning Report → Quality Gates. On the smoke, follow the Scout → Echo → Mender → Skeptic handoffs, compare the two SC-008 responses, then jump from event #1 to the first incident (#44) and verdict (#59). Jumps appear only for recorded markers and wrap to the first match. Handoffs follow recorded agent starts within a workflow and reset on a gap or recovery. Expand the single candidate digest to see all five independent reviews. No replay action starts work.
+**Presentation path:** Overview → Agent Observatory → Incidents → Repair Lab → Evidence Replay → Morning Report → Quality Gates. On the overnight recording, follow the Scout → Echo → Mender → Skeptic handoffs, compare the two historical SC-008 responses, then jump from event #1 to the first incident (#44) and verdict (#58). Jumps appear only for recorded markers and wrap to the first match. Handoffs follow recorded agent starts within a workflow and reset on a gap or recovery. Expand the single candidate digest to see all 200 independent reviews. No replay action starts work.
 
 ## Submission evidence
 
-After a **separately authorized** overnight campaign, use its actual campaign UUID, not an Omega workflow ID. Review the [host timing and continuity definitions](phase-4.md#evidence-and-resources) and compare the original summary, status, UTC range and event count. A stopped run or review state is not a successful completion.
+The [overnight receipt](../runs/submission/campaign-926f7113-06f3-49c2-bc52-79e27ca4a224.evidence.jsonl) contains **12,800 lines**: a header, all 12,798 timestamped events in order and a closing summary. The 600 handoffs reflect transitions between consecutive recorded agent starts within a workflow. The entire LF-terminated file has SHA-256 `1e45085bbcffebd2ce5a983a00518eabc6465522b114586ab028d7d35b96f484`. A fresh checkout can verify this without private evidence:
+
+```powershell
+Get-FileHash -Algorithm SHA256 -LiteralPath 'runs\submission\campaign-926f7113-06f3-49c2-bc52-79e27ca4a224.evidence.jsonl'
+```
+
+On the original host, the audit recomputed the private chain and compared its final state with the saved head, checked all 2,400 checkpoints against 200 Omega journals and matched all 4,792 observations to their booking databases. Each of the 200 review receipts matched its regression results and the same candidate digest. The five quiet intervals ended at events #57, #121, #4921, #11705 and #12153; the longest lasted 108.041 seconds. All five had `observed` continuity in the private ledger. The public log preserves durations and gap flags, not the private databases or model data.
+
+To export a **different completed campaign** on its host, use its actual campaign UUID, not an Omega workflow ID. Review the [host timing and continuity definitions](phase-4.md#evidence-and-resources) and compare the original summary, status, UTC range and event count. A stopped run or review state is not a successful completion.
 
 ```powershell
 $id = Read-Host 'Closed campaign UUID'
@@ -74,7 +82,9 @@ This command is independent of the demo selection. It creates one LF-terminated 
 
 ## Pull-the-plug demonstration
 
-**Future operator procedure only.** Record this separately, outside any campaign, on the configured Node 24 host with the same local Gemma route and Ollama ready. Use the [advisory drill](phase-3.md#advisory-mode-and-checks), not `autonomous:host`, `campaign:stop`, the booking server crash alone or a physical power cut. It starts real advisory work but does not enable repair generation.
+**Recorded result, separate from the overnight run.** Advisory workflow `860d2b4d-8125-478f-9b89-43b43231580e` ran on 2026-12-22 from 18:06:31.507 to 18:08:08.854 UTC. The drill receipt recorded `SIGKILL`, distinct worker and successor process IDs, `preserved: true` and `before = replayed = 5`. The original worker checkpointed Scout, SC-008, SC-001, SC-002 and SC-003. The successor logged the replay, continued with SC-004 and completed Echo. The event log and SQLite journal agree on 12 unique successful activities. The recorded `BLOCKED` outcome describes the advisory repair, not failed recovery. The private receipts and journal are not part of the public demo.
+
+**To reproduce in a new advisory workflow**, record separately, outside any campaign, on the configured Node 24 host with the same local Gemma route and Ollama ready. Use the [advisory drill](phase-3.md#advisory-mode-and-checks), not `autonomous:host`, `campaign:stop`, the booking server crash alone or a physical power cut. It starts real advisory work but does not enable repair generation.
 
 1. Start a continuous screen recording of a clean terminal, with notifications and private paths hidden. Show UTC and the revision. Do not display environment variables, model output, database contents or raw logs.
 2. Run the following **only when approved for the demonstration**. The drill prints a new workflow UUID and the `echo-SC-003` boundary. The parent kills its own worker after the committed checkpoint, then resumes the same workflow using the original Omega SQLite journal.
@@ -94,7 +104,7 @@ $drillExit
 ## Publication checklist
 
 1. Run the checks below and `git diff --check`. Verify the baseline revision and unchanged private evidence. Review the explicit Git file list, including new files, for secrets and generated output. Keep raw runs, selections, builds and private drill records ignored.
-2. Review the actual overnight receipt and separate recovery clip. Label the demo as smoke until it is rebuilt from real overnight evidence. Inspect all seven pages, recorded markers, keyboard focus, small screens, print preview, simulated currency labels and blocked candidate approval.
+2. Review the actual overnight receipt and separate recovery clip. Check the selected recording against the overnight UUID and 12,798-event count; do not substitute the smoke recording. Inspect all seven pages, recorded markers, keyboard focus, small screens, print preview, simulated currency labels and blocked candidate approval.
 3. For a **future approved Vercel preview**, build locally. Prepare an empty, separate upload directory containing only `dashboard/vercel.json`, `dashboard/.vercelignore` and the reviewed `dashboard/demo-dist/` folder, retaining the `demo-dist` name. Do not connect the repository root or upload the working checkout. The ignored recording is not available to a Git-based remote build.
 4. Use that directory as the Vercel project root, framework **Other**, install/build commands disabled and output `demo-dist` as configured. No environment variables, functions or backend. From that directory an authorized operator can run `vercel` for a preview. Check the file list, headers, fresh load and all seven views with the local services off. Network activity should be same-origin assets and `evidence.json` only. Do not promote until independently reviewed.
 5. Obtain publication approval and a fresh SonarQube result for the actual framework revision. No framework result authorizes the generated repair: it still needs its own exact-commit remote analysis and human decision.

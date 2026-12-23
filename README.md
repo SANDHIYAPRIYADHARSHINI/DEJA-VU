@@ -8,7 +8,34 @@ Team Sanshar · WeMakeDevs Night Shift · [Repository](https://github.com/SANDHI
 
 **Solution.** DÉJÀ VU reproduces these failures against real HTTP workers and SQLite ledgers, groups related violations, proposes an isolated repair and checks it independently against eight scenarios. Omega checkpoints each investigation. The read-only control room shows what happened, what changed and what still requires a human decision.
 
-**Night Shift evidence:** [timestamped smoke log](runs/submission/campaign-7becbf77-abd5-499c-8e12-0b26f7601076.evidence.jsonl) · [dashboard and replay](docs/phase-5.md#recorded-demo) · [pull-the-plug procedure](docs/phase-5.md#pull-the-plug-demonstration) · [seven-hour host procedure](docs/phase-4.md#host-procedure). The published log covers **12 min 24 s**, not an overnight run. A seven-hour campaign and a separate recovery recording are future submission work.
+## The Morning After — Seven Hours of Autonomy
+
+**[Download the sanitized overnight execution log (JSONL)](runs/submission/campaign-926f7113-06f3-49c2-bc52-79e27ca4a224.evidence.jsonl)** · [Replay the recording](docs/phase-5.md#recorded-demo) · [Verify the receipt](docs/phase-5.md#submission-evidence)
+
+Campaign `926f7113-06f3-49c2-bc52-79e27ca4a224` completed **7 hours of autonomous execution** from **2026-12-22 18:13:26.734 UTC** to **2026-12-23 01:13:36.719 UTC**. The campaign finished its 200th workflow just past the seven-hour target. The result was one previously generated repair that held up across every overnight check, not 200 new fixes.
+
+| Measured overnight result | Evidence |
+| --- | ---: |
+| Completed Omega workflows | 200 |
+| Successful activity checkpoints | 2,400 |
+| Scenario executions | 4,792 (1,600 baseline + 3,192 candidate) |
+| Unique scenario, seed and parameter configurations | 1,600 |
+| Regression test executions | 35,000 (200 × 175), all passed |
+| Repair reuses / distinct locally verified repairs | 200 / 1 |
+| Newly generated overnight repairs | 0 |
+| Regressions / integration failures | 0 / 0 |
+| Recorded inactivity gaps / campaign recoveries | 0 / 0 |
+| Simulated net payment discrepancy, baseline → candidate | **₹13,65,000 → ₹0** |
+
+**What changed?** Tirion generated the candidate in the earlier [Phase 3 investigation](docs/phase-3.md#measured-autonomous-repair-cycle). Overnight, Mender reused it and Skeptic independently tested it in 200 isolated verifier trees. Each review covered all eight controls, including SC-008, plus the applicable variations and typecheck. The rupee totals sum absolute differences between expected and observed net payments across simulated fixtures, not real losses or savings.
+
+**What did not change?** The original application remains deliberately defective. `ACCEPTED_LOCALLY` does not authorize a merge. The passing SonarQube observation for framework `a4ef09f` does not cover the isolated candidate, which still lacks an exact-commit remote gate and human approval.
+
+**Continuity.** The ledger accounts for 7 h 00 min 09.222 s processing and 0.757 s waiting: **7 h 00 min 09.979 s of autonomous runtime**. Another 0.006 s was offline or unobserved. Five intervals over 90 seconds ended at Skeptic checkpoints; all had observed scheduler continuity, and none was flagged as a gap. The log measures execution, not human presence. The [earlier 12-minute smoke](runs/submission/campaign-7becbf77-abd5-499c-8e12-0b26f7601076.evidence.jsonl) and the drill below are excluded.
+
+### Separate Omega recovery drill
+
+Before the campaign, advisory run `860d2b4d-8125-478f-9b89-43b43231580e` recorded a real worker `SIGKILL` after the fifth checkpoint, `echo-SC-003`, at **18:07:20.634 UTC on 2026-12-22**. At **18:07:20.696 UTC**, a different process resumed the same Omega workflow. All **5 of 5** saved activities replayed without duplicate checkpoints. The workflow continued with SC-004 and finished with 12 distinct successful activity records. **Recovery succeeded; the advisory repair verdict was `BLOCKED`.** No physical power loss or overnight interruption is claimed. [Drill evidence and reproduction steps](docs/phase-5.md#pull-the-plug-demonstration).
 
 ## How an investigation works
 
@@ -78,11 +105,11 @@ Replace `<run-id>` with the actual ID. `node dist/cli.js probe` runs the built C
 
 From the installed Node 24 checkout, run `npm.cmd run dashboard` and open [the local control room](http://127.0.0.1:4173). The first launch installs the isolated dashboard dependencies. Browse available local campaigns, inspect the four agents and incident ledgers, compare repair attempts, replay recorded events, print or export The Morning After, and review quality gates. This is a **read-only** viewer, not a campaign launcher. Private run data is not part of a fresh clone. See [Phase 5 usage and data boundaries](docs/phase-5.md).
 
-**Recorded demo (Phase 5.1–5.2):** On the host with private evidence, select one closed campaign and build the static viewer. This example uses a **12-minute smoke**, not an overnight run.
+**Recorded demo (Phase 5.1–5.2):** On the host with private evidence, select one closed campaign and build the static viewer. This example selects the completed seven-hour campaign. It does not start or resume one.
 
 ```powershell
 npm.cmd --prefix dashboard ci
-$id = '7becbf77-abd5-499c-8e12-0b26f7601076'
+$id = '926f7113-06f3-49c2-bc52-79e27ca4a224'
 npm.cmd run demo:export -- $id
 npm.cmd run demo:build
 npm.cmd run demo:preview
@@ -96,7 +123,7 @@ Open [the static preview](http://127.0.0.1:4174). It reads one sanitized recordi
 
 The simulated net payment discrepancy across the baseline fixtures totaled **₹29,000**, compared with **₹0** on the isolated candidate. These are test ledgers, not actual charges or savings. The candidate remains **local only**. This smoke run does not demonstrate six or seven hours of continuous operation.
 
-### Future overnight campaign — host only
+### Running a new campaign — host only
 
 Use **normal host PowerShell**, never a nested Tirion session. Keep the host on AC with sleep disabled, preserve the original evidence tree, install [Tirion in the trusted location](#integration-boundaries) and start Ollama on port 11434. Verify `ollama list` contains `gemma4:e4b-it-q4_K_M`. Set `DEJAVU_MODEL=ollama:gemma4:e4b-it-q4_K_M` in the private `.env` without overwriting existing settings. Run `npm.cmd run campaign:preflight` and inspect model, storage, ownership and integration diagnostics before proceeding.
 
