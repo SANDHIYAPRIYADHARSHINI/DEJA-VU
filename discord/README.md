@@ -34,3 +34,9 @@ The first activation sets a per-channel cutoff. Subsequent starts catch up on el
 In auto mode the server owner can mention the bot in the configured private channel and ask for the morning report. For ordinary messages enable Message Content Intent in the Developer Portal before starting auto. In that mode every new owner message in this channel is treated as a question. Keep unrelated or confidential messages elsewhere.
 
 The report comes from the latest closed shift targeting six hours or longer. Questions use local Gemma through Ollama, with two recent turns held in memory for up to ten minutes of inactivity. Use `ollama list` to verify `gemma4:e4b-it-q4_K_M` is available on the local server (port 11434). Gemma receives only the routing prompt and bounded recent questions and topic labels, not logs or credentials. A validated label chooses a fixed answer based on the campaign. Full report requests work without inference. An outage or malformed model response falls back to the report. Be specific if a follow-up is misclassified. No chat response can record an approval or run a command. Older messages are not replayed.
+
+## Manual sharing
+
+Start auto mode and keep the private dashboard pairing code off screen recordings. On this laptop open Morning Report, choose Send to Discord, paste the pairing code and select Pair and send. Permit local network access when prompted. Pairing lasts for the tab session or until the bot restarts. The Discord token stays in the bot. Only a closed campaign ID is accepted. The bot rebuilds the report from local evidence, ignores browser-supplied content and checks the private destination before sending. Manual copies are independent of scheduled deliveries and do not create approval cards.
+
+The production static hosting policy must allow http://127.0.0.1:4198 in connect-src for paired browsers. Only the production origin and designated local dashboard ports are accepted.

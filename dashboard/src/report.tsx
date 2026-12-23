@@ -1,3 +1,5 @@
+import { SendReport } from './send-report.tsx';
+import { IntegrationPanel } from './integration.tsx';
 import { Briefing, handover } from './briefing.tsx';
 import { DiscordShowcase } from './discord.tsx';
 import {
@@ -48,6 +50,7 @@ export function Gates({ c, go }: View) {
   const framework = c.events.filter((e) => e.kind === 'quality_gate');
   return (
     <div className="stack">
+      <IntegrationPanel c={c} />
       <section className="panel detail">
         <PanelTitle icon={GitBranch} title="Published framework · SonarQube Cloud">
           <Badge value={release.status} />
@@ -71,7 +74,7 @@ export function Gates({ c, go }: View) {
         )}
       </section>
       <section className="panel">
-        <PanelTitle icon={ShieldCheck} title="Isolated candidates">
+        <PanelTitle icon={ShieldCheck} title="Campaign · isolated candidates">
           <LinkButton onClick={() => go('Repair Lab')}>Repair Lab</LinkButton>
         </PanelTitle>
         <p>Checks apply to each isolated source digest. The framework gate does not transfer.</p>
@@ -133,7 +136,7 @@ export function Gates({ c, go }: View) {
       </section>
       <div className="halves">
         <section className="panel">
-          <PanelTitle icon={UserRoundCheck} title="Human approval">
+          <PanelTitle icon={UserRoundCheck} title="Campaign · human approval">
             <Badge value="pending" />
           </PanelTitle>
           <p>
@@ -142,11 +145,11 @@ export function Gates({ c, go }: View) {
           </p>
         </section>
         <section className="panel">
-          <PanelTitle icon={LockKeyhole} title="Merge eligibility">
+          <PanelTitle icon={LockKeyhole} title="Campaign · merge eligibility">
             <Badge value="blocked" />
           </PanelTitle>
           <p>
-            There is no exact analyzed Git revision for an isolated candidate. Publication and merging are not
+            The campaign recorded no exact Git analysis for its candidates. Publication and merging are not
             available here.
           </p>
         </section>
@@ -175,6 +178,7 @@ export function Report({ c, go }: View) {
     briefing: handover(c).lines,
     discord: { rehearsalOnly: c.rehearsal, deliveries: c.deliveries, reviews: c.phoneReviews },
     reviews: entries(c).map((e) => e.repair),
+    postCampaignVerification: c.verification,
     frameworkRelease: release,
     candidateCloud: 'unavailable',
     humanApproval: 'not recorded',
@@ -199,9 +203,11 @@ export function Report({ c, go }: View) {
             <Printer size={15} />
             Print / Save PDF
           </button>
+          <SendReport key={c.id} id={c.id} running={c.status==='running'} />
         </div>
       </div>
       <Briefing key={c.id + c.updated} c={c} go={go} />
+      <IntegrationPanel c={c} compact go={go} />
       <section className="panel brief">
         <small>{runLabel(c)} · Executive summary</small>
         <h2>
@@ -302,8 +308,8 @@ export function Report({ c, go }: View) {
         )}
         {s.verified > 0 && (
           <p>
-            Review the isolated diff, verify the exact candidate commit in SonarQube, then record a human
-            decision. Merge remains blocked.
+            The campaign ended without release approval. See the separate integration verification for later
+            checks. This report cannot merge changes.
           </p>
         )}
         <p>

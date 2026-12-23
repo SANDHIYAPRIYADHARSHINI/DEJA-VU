@@ -1,0 +1,72 @@
+.integration {
+  border-top: 2px solid var(--cyan);
+  overflow-wrap: anywhere;
+}
+.integration .copy,
+.integration .copy span {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.integration details {
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+}
+.integration a {
+  margin-right: 18px;
+}
+.pipeline {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  list-style: none;
+  gap: 16px;
+  margin: 20px 0;
+  padding: 0;
+}
+.pipeline li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--soft);
+}
+.pipeline strong small {
+  color: var(--cyan);
+  font-family: var(--mono);
+  margin-right: 4px;
+}
+.pipeline .badge {
+  max-width: 100%;
+  white-space: normal;
+}
+.pipeline li:not(:last-child)::after {
+  content: '→';
+  position: absolute;
+  color: var(--sub);
+  top: calc(50% - 11px);
+  right: -16px;
+}
+@media (max-width: 1200px) {
+  .pipeline {
+    grid-template-columns: 1fr;
+  }
+  .pipeline li {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+  }
+  .pipeline strong {
+    min-width: 136px;
+  }
+  .pipeline li:not(:last-child)::after {
+    content: '↓';
+    left: 18px;
+    top: calc(100% - 2px);
+  }
+}

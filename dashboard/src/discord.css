@@ -138,3 +138,45 @@
     display: none;
   }
 }
+.report > .line {
+  flex-wrap: wrap;
+  gap: 12px;
+  position: relative;
+}
+.discord-send > button {
+  color: #c8cdff;
+  border-color: #525aa8;
+  background: #22294c;
+}
+.discord-send form,
+.discord-send > span:not(:empty) {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  top: calc(100% + 8px);
+  width: min(100%, 380px);
+  padding: 18px;
+  background: var(--panel);
+  border: 1px solid #525aa8;
+  border-radius: 12px;
+  box-shadow: 0 10px 24px #0006;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.discord-send input {
+  padding: 10px;
+  margin: 10px 0 14px;
+  width: 100%;
+  border-radius: 6px;
+  background: #0b1222;
+  color: white;
+  border: 1px solid var(--border);
+}
+.discord-send [role="alert"] {
+  margin-top: 12px;
+  color: #ff8995;
+  font-weight: 700;
+}
+.discord-send > span[role="status"]:not(:empty) {
+  color: var(--green);
+}

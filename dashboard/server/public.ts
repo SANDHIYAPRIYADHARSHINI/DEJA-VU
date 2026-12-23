@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { canonical, contract, scenarios, validate } from '../../verification/contract.ts';
 import { agents, configuration, iso, kinds, reason } from './safe.ts';
 import type { Campaign } from './data.ts';
+import { integrationSchema } from './integration.ts';
 
 // Deny by default even if the local adapter acquires more fields in the future.
 // No unrestricted strings, code, JSON blobs, or candidate model content.
@@ -110,6 +111,7 @@ const recording = obj({
   id,
   smoke: flag,
   rehearsal: obj({ decided: time, revision: digest }).optional(),
+  verification: integrationSchema.optional(),
   status: z.enum(['completed', 'stopped', 'review']),
   started: time,
   updated: time,
@@ -194,11 +196,16 @@ export function validateRecording(input: unknown): Campaign {
     throw new Error('Inconsistent recording');
   return c;
 }
-export function publicRecording(c: Campaign, rehearsal?: Campaign['rehearsal']) {
+export function publicRecording(
+  c: Campaign,
+  rehearsal?: Campaign['rehearsal'],
+  verification?: Campaign['verification'],
+) {
   return validateRecording({
     id: c.id,
     smoke: c.smoke,
     ...(rehearsal ? { rehearsal } : {}),
+    ...(verification ? { verification } : {}),
     status: c.status,
     started: c.started,
     updated: c.updated,

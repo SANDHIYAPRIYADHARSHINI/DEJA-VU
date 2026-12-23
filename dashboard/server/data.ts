@@ -293,6 +293,7 @@ export type Campaign = ReturnType<typeof snapshot> & {
   phoneReviews?: import('./phone.ts').PhoneReview[] | null;
   deliveries?: import('./phone.ts').Delivery[];
   rehearsal?: import('./phone.ts').Rehearsal | undefined;
+  verification?: import('./integration.ts').Integration | undefined;
 };
 export type Listing = ReturnType<typeof catalog>;
 export type Entry = Campaign['events'][number];

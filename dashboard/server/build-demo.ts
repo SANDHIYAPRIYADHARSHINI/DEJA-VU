@@ -35,7 +35,8 @@ for (const name of readdirSync(assets)) {
   if (name.endsWith('.woff2')) continue;
   if (
     /\/api\/campaigns|\/runs\/|runs\/campaigns|\.sqlite|proposalJson|rawResponse|checkpointState|SONAR_TOKEN|DEJAVU_MODEL|127\.0\.0\.1|localhost|[A-Za-z]:[\\/]Users[\\/]/i.test(
-      read(path),
+      // Permit only the exact manual Discord bridge origin as a standalone JS string.
+      read(path).replaceAll(/(["'`])http:\/\/127\.0\.0\.1:4198\1/g, '""'),
     )
   ) {
     throw new Error(`Unexpected private or local-only reference in ${name}`);

@@ -4,6 +4,7 @@ import { digest, directory, read, regular, root, save, uuid } from '../../phase3
 import { snapshot } from './data.ts';
 import { publicRecording } from './public.ts';
 import { rehearsal } from './phone.ts';
+import { latestIntegration } from './integration.ts';
 import { submission } from './submission.ts';
 
 const [, , kind, id] = process.argv;
@@ -13,7 +14,10 @@ try {
   }
   const runs = directory(join(root, 'runs'));
   const local = snapshot(runs, id);
-  const c = publicRecording(local, kind === 'demo' ? rehearsal(runs, local) : undefined);
+  const c =
+    kind === 'demo'
+      ? publicRecording(local, rehearsal(runs, local), latestIntegration(runs))
+      : publicRecording(local);
   if (kind === 'demo') {
     const recording = directory(join(directory(join(root, 'dashboard')), 'recording'), true);
     const checksum = digest(JSON.stringify(c));

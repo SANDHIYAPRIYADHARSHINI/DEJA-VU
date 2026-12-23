@@ -28,7 +28,7 @@ The public demo replays a **completed overnight run**. No sign-in or local setup
 | 20–30s | [Repair Lab](https://deja-vu-nightshift.vercel.app/#repair-lab) | In **False Fix Detector**, compare the two historical SC-008 responses: HTTP 201 disclosed a booking; HTTP 409 disclosed none. |
 | 30–40s | [Evidence Replay](https://deja-vu-nightshift.vercel.app/#evidence-replay) | From the start, jump to incident **#44**, then verdict **#58**. Inspect the events in between. |
 | 40–50s | [Morning Report](https://deja-vu-nightshift.vercel.app/#morning-report) | Listen to the briefing, compare the simulated discrepancy and inspect the **post-run Discord rehearsal**. |
-| 50–60s | [Quality Gates](https://deja-vu-nightshift.vercel.app/#quality-gates) | Expand the candidate's 200 reviews. The recorded framework pass does not authorize a merge. |
+| 50–60s | [Quality Gates](https://deja-vu-nightshift.vercel.app/#quality-gates) | Compare 200 overnight reviews with the later [draft PR gate](https://sonarcloud.io/dashboard?id=SANDHIYAPRIYADHARSHINI_DEJA-VU&pullRequest=1) and three rejected fresh attempts. Human release approval is still missing. |
 
 ## The Morning After — Seven Hours of Autonomy
 
@@ -49,7 +49,7 @@ The sanitized log for `926f7113-06f3-49c2-bc52-79e27ca4a224` is too large for Gi
 
 **What changed?** Tirion generated the candidate in the earlier [Phase 3 investigation](docs/phase-3.md#measured-autonomous-repair-cycle). Overnight, Mender reused it and Skeptic independently tested it in 200 isolated verifier trees. Each review covered all eight controls, including SC-008, plus the applicable variations and typecheck. The rupee totals sum absolute differences between expected and observed net payments across simulated fixtures, not real losses or savings.
 
-**What did not change?** The original application remains deliberately defective. `ACCEPTED_LOCALLY` does not authorize a merge. The passing SonarQube observation for framework `a4ef09f` does not cover the isolated candidate, which still lacks an exact-commit remote gate and human approval.
+**What did not change?** The original application remains deliberately defective. `ACCEPTED_LOCALLY` does not authorize a merge. The overnight SonarQube observation covered framework `a4ef09f` only. The campaign ended without a candidate gate or release approval. [Separate post-campaign verification](#measured-independent-run) later confirmed the candidate gate, not human approval.
 
 **Continuity.** The ledger accounts for 7 h 00 min 09.222 s processing and 0.757 s waiting: **7 h 00 min 09.979 s of autonomous runtime**. Another 0.006 s was offline or unobserved. Five intervals over 90 seconds ended at Skeptic checkpoints; all had observed scheduler continuity, and none was flagged as a gap. The log measures execution, not human presence. The [earlier 12-minute smoke](runs/submission/campaign-7becbf77-abd5-499c-8e12-0b26f7601076.evidence.jsonl) and the drill below are excluded.
 
@@ -110,7 +110,7 @@ flowchart TD
 
 We used Tirion to build the harness, investigate failures and resolve [SonarQube findings](#integration-boundaries). Separately, [Mender](phase3/mender.ts) invoked host Tirion to propose repair decisions. The framework validated those decisions and rendered a restricted change rather than letting the model edit the original application.
 
-**Phase 3 result: `ACCEPTED_LOCALLY` under `college-fest-v2`.** Host run `adccf3cc-e643-43ef-aee8-a4ce1184177d` found four baseline violations. One Tirion generation produced an isolated candidate that passed **8/8 scenarios, 130/130 regression tests, typecheck and scope checks**. The original app remains defective for demonstrations. The candidate's remote SonarQube gate is pending; it is not eligible for merge.
+**Phase 3 result: `ACCEPTED_LOCALLY` under `college-fest-v2`.** Host run `adccf3cc-e643-43ef-aee8-a4ce1184177d` found four baseline violations. One Tirion generation produced an isolated candidate that passed **8/8 scenarios, 130/130 regression tests, typecheck and scope checks**. The original app remains defective for demonstrations. Phase 3 ended with the remote gate pending. See the [later draft PR analysis](#measured-independent-run) for the exact Git revision.
 
 ## Quick start (Windows PowerShell)
 
@@ -139,6 +139,67 @@ npm.cmd run check:tirion
 ```
 
 Replace `<run-id>` with the actual ID. `node dist/cli.js probe` runs the built CLI. `daily` asks Omega whether the local probe is due, runs once if due, and exits. The next tick checks the previous scheduled completion in SQLite and refuses to bypass an unfinished run. This is a rolling 24-hour cadence, not a background service, wall-clock cron job or CI schedule. Use one scheduler caller at a time.
+
+## Phase 6 — Post-campaign integration verification
+
+**Separate from the seven-hour shift.** The [overnight log](runs/submission/campaign-926f7113-06f3-49c2-bc52-79e27ca4a224.evidence.jsonl) and [SIGKILL drill](#separate-omega-recovery-drill) are historical evidence, not steps in this command. No campaign is started or resumed. Open [Quality Gates](https://deja-vu-nightshift.vercel.app/#quality-gates) for the independent receipts. [Morning Report](https://deja-vu-nightshift.vercel.app/#morning-report) summarizes them separately. **Send to Discord** requires a [paired local companion](discord/README.md#manual-sharing); the public site hosts no bot. The framework badge never counts as a repair gate.
+
+```mermaid
+sequenceDiagram
+    participant O as Omega
+    participant E as Scout and Echo
+    participant T as Mender and host Tirion
+    participant S as Skeptic
+    participant C as SonarQube Cloud
+    participant H as Human reviewer
+    O->>E: Prioritize and reproduce against pinned SQLite baseline
+    E-->>O: Checked ledgers and invariant violations
+    loop Up to three rounds total
+        O->>T: Measured evidence and any prior rejection or findings
+        T-->>S: Validated proposal in an isolated copy
+        S-->>O: Scope, eight controls, regressions and typecheck
+        opt Locally accepted
+            O->>H: Private Git commit for separate publication review
+            H->>C: Authorized draft PR triggers automatic analysis
+            O->>C: Read analyzed SHA, gate and scoped issues
+            C-->>O: Exact result or explicit blocker
+            opt Actionable exact failure and budget remains
+                O->>T: Return findings and rejected proposal for correction
+            end
+        end
+    end
+    O-->>H: Recorded blockers or request for explicit release approval
+```
+
+### Reproduce in normal host PowerShell
+
+Use Node 24, Git for Windows in its standard location, [host Tirion](#integration-boundaries), installed dependencies and local Ollama. Keep the checkout on the same Git base when resuming. Configure `DEJAVU_MODEL=ollama:gemma4:e4b-it-q4_K_M` privately; an optional `SONAR_TOKEN` is read only by the Cloud client. Never print credentials or place them in Git.
+
+```powershell
+ollama list
+npm.cmd run check:tirion
+npm.cmd run integration:verify
+# Save the UUID printed at startup. Resume that same integration, not a campaign:
+$id = Read-Host 'Integration UUID'
+npm.cmd run integration:verify -- --resume $id
+# Inspect the private commit without checking it out:
+$sha = Read-Host 'Full candidate Git SHA from the receipt'
+git --git-dir="runs/autonomous/$id/candidate.git" show $sha
+```
+
+`npm.cmd run integration:verify -- --reuse` is a separate option for a checkout with audited Phase 3 history. It rechecks the earlier Tirion proposal, **not** a fresh invocation. Any correction still requires host Tirion. A clean clone has no private history. Exit **2** means release blocked, **1** means execution or evidence failure, **0** means recorded eligibility only. A public recording cannot resume a run.
+
+- **Delegation.** [Omega](phase3/integration/verify.ts) checkpoints Scout, each Echo control, delegation, Mender, Skeptic and Cloud reads. [Mender](phase3/mender.ts) calls headless `tirion --in-process --prompt -` in a disposable workspace with one model request, tools denied and an ephemeral profile. The validated structured decision renders only `sample-app/store.ts`. [Skeptic](phase3/skeptic.ts) works in a separate copy. [Git isolation](phase3/integration/candidate.ts) constructs the candidate from committed HEAD and the checked store blob; no dirty framework changes or private evidence are staged.
+- **Cloud.** This project's [Automatic Analysis](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/automatic-analysis) needs a PR for non-main code. A private commit or ordinary branch push alone is not analyzed. Publish only after reviewing the one-file diff, checking deployment triggers and obtaining separate authorization. For this workflow use `branch-dv-` plus the integration UUID without hyphens, targeting `main`. Resume after Cloud analyzes the draft. The [reader](src/integrations/sonar-cloud.ts) checks the repository, PR, branch, target, Cloud-reported commit SHA, analysis time and gate, and rereads the PR snapshot around the issue query. A PR ID is **not** an analysis ID. When the API omits the latter, the receipt keeps it null and uses the PR, analyzed SHA and analysis timestamp together. An independently configured long-lived branch analysis can instead supply an exact analysis ID. No fallback to `main`.
+- **Feedback.** Only an exact failed gate with actionable open TypeScript issues in the allowed file can trigger Cloud corrections. Up to eight findings from the first 100 results go back to Tirion as untrusted data. Local rejections also consume the same three-round budget (initial attempt plus at most two corrections). A new SHA needs new analysis and a new publication decision. Pending, unavailable, stale, mismatched or unactionable results block release. Exhaustion requires investigation, never relaxed rules.
+- **Recovery.** The [Omega journal](phase3/journal.ts) and single-owner lock replay completed activities; an uncertain invocation is not relaunched. Completed checks are reconciled against their stored ledgers, private commit reconstruction is deterministic, and resume refreshes mutable Cloud evidence. The verifier neither submits scans nor sends notifications, so replay cannot duplicate these effects. Terminal activity failures need inspection. Keep `runs/autonomous/<id>/` private: `events.jsonl`, `progress.json`, `round-*/cloud.json`, any `feedback.json`, and `integration-result.json` record the stages and decision. `runs/integration/latest.json` is the latest standalone summary. Only allowlisted fields enter the static demo, never raw findings, prompts, patches, databases or pairing codes.
+- **Release.** [Eligibility](phase3/integration/release.ts) requires audited Tirion provenance, all controls, passing regressions and typecheck, verified scope, a passing exact Cloud check read within five minutes and a separate human release decision for the same revision and analysis. Only after reviewing both, a human can run `npm.cmd run integration:verify -- --resume $id --approve-release $sha` and type the prompted confirmation in a host terminal. Discord remains review-only. No command here pushes, merges or deploys. This application check does not configure GitHub branch protection.
+
+### Measured independent run
+
+Run `3ee27d09-2885-4bfa-8982-b432697bc566` reproduced four violations and reused the [verified host Tirion repair](docs/phase-3.md#measured-autonomous-repair-cycle). Skeptic passed **8/8 scenarios, 184 regressions, typecheck and scope** before constructing `234e76bf7d0cca14b3e6fd56e8947e39d4d89fe1` on `16f61b6`. The initial unpublished branch lookup returned HTTP 404. After authorized publication of [draft PR #1](https://github.com/SANDHIYAPRIYADHARSHINI/DEJA-VU/pull/1), [SonarQube Cloud](https://sonarcloud.io/dashboard?id=SANDHIYAPRIYADHARSHINI_DEJA-VU&pullRequest=1) reported that **exact SHA** at 10:01:08 UTC on 23 Dec 2026, gate **OK**, zero open issues. Omega rechecked at 10:03:20 UTC. The [GitHub check](https://github.com/SANDHIYAPRIYADHARSHINI/DEJA-VU/runs/158487475924) is not a Cloud analysis ID; the public PR responses did not return one. **No release approval.** No Cloud correction was needed.
+
+**Different run, different outcome:** `8d5105f5-7f55-4eee-b0bb-a88448130550` resumed after the host boundary. Omega invoked host Tirion three times. Skeptic saw **4/8** then **7/8** scenarios pass, with failed regressions on both proposals. The third response was invalid; the budget stopped the run for human investigation. These were real local corrections, not Sonar findings. None was published. The dashboard pairs independent fresh and reuse summaries only when the incident and framework base match. Neither run is part of the 12,798 campaign events.
 
 ## Phase 6 — Review from your phone
 
@@ -182,7 +243,7 @@ Open [the static preview](http://127.0.0.1:4174). It reads one sanitized recordi
 
 **Measured host smoke:** On 2026-12-22, campaign `7becbf77-abd5-499c-8e12-0b26f7601076` completed five Omega workflows in 12 min 24 s. Echo and Skeptic executed **112 scenarios across 40 configurations**. The same Phase 3 repair passed five independent local rechecks and **875 regression test executions** (175 per workflow). No new patch was generated. The campaign recorded zero regressions, integration failures or inactivity gaps.
 
-The simulated net payment discrepancy across the baseline fixtures totaled **₹29,000**, compared with **₹0** on the isolated candidate. These are test ledgers, not actual charges or savings. The candidate remains **local only**. This smoke run does not demonstrate six or seven hours of continuous operation.
+The simulated net payment discrepancy across the baseline fixtures totaled **₹29,000**, compared with **₹0** on the isolated candidate. These are test ledgers, not actual charges or savings. This smoke run tested the candidate **locally only**. It does not demonstrate six or seven hours of continuous operation.
 
 ### Running a new campaign — host only
 
@@ -311,7 +372,7 @@ See [Phase 1 validation notes](docs/phase-1-validation.md) for the live checkpoi
 
 **Phase 5 follow-up:** Cloud rejected `31dcb96` on reliability rule `typescript:S2871`. The Morning Report now sorts observed scenario IDs explicitly by numeric order. The same review identified `typescript:S7737` in Skeptic: a shared factory now creates a fresh seed-42 control for each default check and each suite entry. Explicit variations, rejection rules and the independent verification boundary are unchanged.
 
-**Two separate quality gates:** the [framework's `main` analysis](https://sonarcloud.io/dashboard?id=SANDHIYAPRIYADHARSHINI_DEJA-VU&branch=main) applies only to the framework revision analyzed. Even a passing `main` result cannot approve the generated candidate. That candidate still needs its own authenticated, revision-matched remote result and human approval (`sonarGate: pending`, `mergeEligible: false`). Publishing the framework does not apply the repair or include the private run evidence.
+**Two separate quality gates:** the [framework's `main` analysis](https://sonarcloud.io/dashboard?id=SANDHIYAPRIYADHARSHINI_DEJA-VU&branch=main) applies only to the framework revision analyzed. Even a passing `main` result cannot approve the generated candidate. The [separate PR #1 analysis](https://sonarcloud.io/dashboard?id=SANDHIYAPRIYADHARSHINI_DEJA-VU&pullRequest=1) passed for `234e76bf`, but release remains blocked without explicit human approval. Publishing the framework does not apply the repair or include the private run evidence.
 
 ## AI tool disclosure
 

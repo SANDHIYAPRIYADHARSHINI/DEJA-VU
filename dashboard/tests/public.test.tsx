@@ -64,6 +64,102 @@ test('public allowlist strips code, unknown private data and free text; rejects 
   expect(() => validateRecording({ ...projected, status: 'running' })).toThrow();
 });
 
+test('integration stays separate, strips no unknown fields silently and never converts Discord into release approval', () => {
+  const original = example();
+  const at = new Date(Date.parse(original.updated) + 1000).toISOString();
+  const revision = 'a'.repeat(40);
+  const verification: NonNullable<Campaign['verification']> = {
+    id: crypto.randomUUID(),
+    started: at,
+    updated: at,
+    base: 'b'.repeat(40),
+    incident: `INC-${'a'.repeat(16)}`,
+    violations: 4,
+    scoutModel: false,
+    state: 'review',
+    missing: ['Release approval'],
+    approved: null,
+    rounds: [
+      {
+        source: crypto.randomUUID(),
+        origin: 'reused',
+        finished: at,
+        proposal: 'proposed',
+        patch: digest('patch'),
+        response: digest('response'),
+        local: 'ACCEPTED_LOCALLY',
+        scenarios: 8,
+        tests: 4,
+        regression: true,
+        typecheck: true,
+        revision,
+        remote: 'passed',
+        pullRequest: '12',
+        analyzed: at,
+        analysis: null,
+        observed: revision,
+        findings: 0,
+        checked: at,
+      },
+    ],
+  };
+  const c = publicRecording(original, undefined, verification);
+  expect(c.stats).toEqual(original.stats);
+  expect(c.sequence).toBe(original.sequence);
+  const gates = renderToStaticMarkup(<Gates c={c} go={() => {}} />);
+  for (const text of [
+    'Reused Tirion repair',
+    'Release blocked',
+    'pullRequest=12',
+    revision,
+    'Analysis ID not returned',
+  ])
+    expect(gates).toContain(text);
+  const report = renderToStaticMarkup(<Report c={c} go={() => {}} />);
+  expect(report).toContain('Post-campaign integration verification');
+  expect(report).toContain('Send to Discord');
+  for (const change of [
+    { rawResponse: 'private' },
+    { analysis: 'private-token' },
+    { observed: 'c'.repeat(40) },
+    { regression: false },
+    { pullRequest: null },
+  ]) {
+    const rounds = [{ ...verification.rounds[0], ...change }];
+    expect(() => validateRecording({ ...c, verification: { ...verification, rounds } })).toThrow();
+  }
+  expect(() =>
+    validateRecording({ ...c, verification: { ...verification, state: 'eligible', missing: [] } }),
+  ).toThrow();
+  const fresh = {
+    ...verification,
+    id: crypto.randomUUID(),
+    state: 'exhausted' as const,
+    rounds: verification.rounds.map((r) => ({
+      ...r,
+      origin: 'fresh' as const,
+      source: null,
+      local: 'REJECTED' as const,
+      scenarios: 7,
+      regression: false,
+      revision: null,
+      observed: null,
+      remote: null,
+      analyzed: null,
+      pullRequest: null,
+      checked: null,
+    })),
+  };
+  const combined = publicRecording(original, undefined, { ...fresh, comparison: verification });
+  const both = renderToStaticMarkup(<Gates c={combined} go={() => {}} />);
+  expect(both).toContain('Separate fresh Tirion run');
+  expect(both).toContain('PR #12 gate');
+  expect(both).toContain('7/8 scenarios');
+  expect(() =>
+    publicRecording(original, undefined, { ...fresh, comparison: { ...verification, base: 'd'.repeat(40) } }),
+  ).toThrow();
+});
+
 test('submission preserves timestamps and recovery boundaries, derives handoffs only within uninterrupted workflows and hashes each line', () => {
   const c = publicRecording(example());
   expect(c.events[3]?.handoffFrom).toBe('scout');

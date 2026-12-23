@@ -1,4 +1,5 @@
 import { deliveries, phoneReviews, rehearsal } from './phone.ts';
+import { latestIntegration } from './integration.ts';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -17,7 +18,7 @@ export function service(runs: string, dist: string) {
   return createServer((req, res) => {
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'",
+      "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' http://127.0.0.1:4198",
     );
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'no-store');
@@ -40,7 +41,12 @@ export function service(runs: string, dist: string) {
       if (url === '/api/campaigns') return json(200, catalog(runs));
       const id = url.slice('/api/campaigns/'.length);
       if (url.startsWith('/api/campaigns/') && uuid.test(id)) {
-        const data = snapshot(runs, id);
+        const data: import('./data.ts').Campaign = snapshot(runs, id);
+        try {
+          data.verification = latestIntegration(runs);
+        } catch {
+          /* Invalid optional receipts are never displayed. */
+        }
         try {
           return json(200, {
             ...data,

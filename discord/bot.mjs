@@ -1,3 +1,4 @@
+import {startSharing} from './manual.mjs';
 import { listen } from './chat.mjs';
 import { REST, Routes, Client, Events, MessageFlags } from 'discord.js';
 import { discover, report } from './morning.mjs';
@@ -121,6 +122,12 @@ async function connect(plain) {
   }
   const db = openStore();
   if (auto) {
+    startSharing(async payload=>{
+      if(!client.isReady() || (await guild.fetch()).ownerId!==owner) throw Error('Bot unavailable');
+      const target=await guild.channels.fetch(channelId,{force:true});
+      if(!permitted(target))throw Error('Channel unavailable');
+      return target.send(payload);
+    });
     listen(client, owner, channelId, guildId, plain, db, permitted);
     db.exec('CREATE TABLE IF NOT EXISTS chat_start(pid INTEGER PRIMARY KEY, plain INTEGER)');
     db.prepare('INSERT OR REPLACE INTO chat_start VALUES(?,?)').run(process.pid, Number(plain));

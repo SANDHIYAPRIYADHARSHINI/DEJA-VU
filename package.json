@@ -38,6 +38,7 @@
     "autonomous:verdicts": "node phase3/cli.ts verdicts",
     "autonomous:drill": "node --env-file-if-exists=.env phase3/drill.ts",
     "repair:trial": "node --env-file-if-exists=.env phase3/trial.ts",
+    "integration:verify": "node --env-file-if-exists=.env phase3/integration/cli.ts",
     "check:tirion": "node src/integrations/tirion.ts",
     "recover": "node --env-file-if-exists=.env src/cli.ts recover"
   },
