@@ -1,31 +1,51 @@
-# DÉJÀ VU — The Autonomous Reliability Engineer
+# DÉJÀ VU
 
-**Break. Repair. Verify. Resume.**
+> **You went to sleep. Your reliability team didn't.**
 
-Team Sanshar · WeMakeDevs Night Shift · [Repository](https://github.com/SANDHIYAPRIYADHARSHINI/DEJA-VU)
+**[Live interactive demo](https://deja-vu-nightshift.vercel.app/)** · **[Morning Report](https://deja-vu-nightshift.vercel.app/#morning-report)** · **[GitHub execution log](runs/submission/campaign-926f7113-06f3-49c2-bc52-79e27ca4a224.evidence.jsonl)** · **[SonarQube Cloud](https://sonarcloud.io/dashboard?id=SANDHIYAPRIYADHARSHINI_DEJA-VU&branch=main)** · **[Recovery demo instructions](docs/phase-5.md#pull-the-plug-demonstration)**
 
-**Problem.** A ticket purchase commits, the server dies before replying, and the customer retries. The deliberately defective API takes another payment. A quick fix that simply returns the first booking for a repeated request ID can instead expose it to someone else. All charges and confirmations here are simulated.
+[![Node.js 24](https://img.shields.io/badge/Node.js-24-216e39)](package.json)
+[![TypeScript 5.9](https://img.shields.io/badge/TypeScript-5.9-3178c6)](tsconfig.json)
+[![Omega 1.9.0](https://img.shields.io/badge/Omega-1.9.0-5145cd)](phase3/journal.ts)
+[![MIT license](https://img.shields.io/badge/License-MIT-087f8c)](LICENSE)
+[![Framework quality gate on SonarQube Cloud](https://sonarcloud.io/api/project_badges/measure?project=SANDHIYAPRIYADHARSHINI_DEJA-VU&metric=alert_status)](https://sonarcloud.io/dashboard?id=SANDHIYAPRIYADHARSHINI_DEJA-VU&branch=main)
 
-**Solution.** DÉJÀ VU reproduces these failures against real HTTP workers and SQLite ledgers, groups related violations, proposes an isolated repair and checks it independently against eight scenarios. Omega checkpoints each investigation. The read-only control room shows what happened, what changed and what still requires a human decision.
+A ticket purchase succeeds. The server crashes before it replies. The customer retries. **Did they pay twice?** And if a different customer sends the same request ID, whose ticket do they see?
+
+DÉJÀ VU is a four-agent reliability team built with **Tirion** and run on **Omega**. It reproduces failures against a deliberately defective ticket API, checks what actually committed to SQLite, and tests proposed repairs in isolation. The first promising fix kept one payment but exposed another customer's booking. The eighth scenario caught it.
+
+Team Sanshar · [WeMakeDevs Night Shift](https://www.wemakedevs.org/hackathons/nightshift) · [Run locally](#quick-start-windows-powershell) · [Architecture](#how-an-investigation-works) · [AI tool disclosure](#ai-tool-disclosure)
+
+## Explore DÉJÀ VU in 60 seconds
+
+The public demo replays a **completed overnight run**. No sign-in or local setup is needed. Navigation never starts an agent or applies a repair.
+
+| Time | Open | What to look for |
+| :--- | :--- | :--- |
+| 0–5s | [Campaign overview](https://deja-vu-nightshift.vercel.app/) | Start with 200 workflows, one distinct defect and one locally verified repair. |
+| 5–12s | [Agent Observatory](https://deja-vu-nightshift.vercel.app/#agent-observatory) | Follow Scout → Echo → Mender → Skeptic and inspect the Omega checkpoints. |
+| 12–20s | [Incidents](https://deja-vu-nightshift.vercel.app/#incidents) | Open SC-002. Compare the expected payment count with the ledger after duplicate delivery. |
+| 20–30s | [Repair Lab](https://deja-vu-nightshift.vercel.app/#repair-lab) | In **False Fix Detector**, compare the two historical SC-008 responses: HTTP 201 disclosed a booking; HTTP 409 disclosed none. |
+| 30–40s | [Evidence Replay](https://deja-vu-nightshift.vercel.app/#evidence-replay) | From the start, jump to incident **#44**, then verdict **#58**. Inspect the events in between. |
+| 40–50s | [Morning Report](https://deja-vu-nightshift.vercel.app/#morning-report) | Compare the simulated discrepancy before and after, then read what still needs approval. |
+| 50–60s | [Quality Gates](https://deja-vu-nightshift.vercel.app/#quality-gates) | Expand the candidate's 200 reviews. The recorded framework pass does not authorize a merge. |
 
 ## The Morning After — Seven Hours of Autonomy
 
-**[Download the sanitized overnight execution log (JSONL)](runs/submission/campaign-926f7113-06f3-49c2-bc52-79e27ca4a224.evidence.jsonl)** · [Replay the recording](docs/phase-5.md#recorded-demo) · [Verify the receipt](docs/phase-5.md#submission-evidence)
+**One earlier repair passed 200 independent overnight reviews.** The campaign ran from 22 Dec 2026, 18:13:26.734 UTC to 23 Dec 2026, 01:13:36.719 UTC.
 
-Campaign `926f7113-06f3-49c2-bc52-79e27ca4a224` completed **7 hours of autonomous execution** from **2026-12-22 18:13:26.734 UTC** to **2026-12-23 01:13:36.719 UTC**. The campaign finished its 200th workflow just past the seven-hour target. The result was one previously generated repair that held up across every overnight check, not 200 new fixes.
+| Measurement | Overnight result | How to read it |
+| :--- | ---: | :--- |
+| Autonomous execution | **7 h 00 min 09.979 s** | 0 recorded inactivity gaps; 0 recoveries |
+| Completed workflows | **200** | 2,400 successful Omega checkpoints |
+| Scenario executions | **4,792** | 1,600 baseline + 3,192 candidate checks across 1,600 unique configurations |
+| Regression test executions | **35,000** | 175 per workflow; 0 regressions and 0 integration failures |
+| Repair reuses | **200** | 1 distinct locally verified repair; 0 newly generated overnight repairs |
+| Simulated net payment discrepancy | **₹13,65,000 → ₹0** | Original application → isolated candidate |
 
-| Measured overnight result | Evidence |
-| --- | ---: |
-| Completed Omega workflows | 200 |
-| Successful activity checkpoints | 2,400 |
-| Scenario executions | 4,792 (1,600 baseline + 3,192 candidate) |
-| Unique scenario, seed and parameter configurations | 1,600 |
-| Regression test executions | 35,000 (200 × 175), all passed |
-| Repair reuses / distinct locally verified repairs | 200 / 1 |
-| Newly generated overnight repairs | 0 |
-| Regressions / integration failures | 0 / 0 |
-| Recorded inactivity gaps / campaign recoveries | 0 / 0 |
-| Simulated net payment discrepancy, baseline → candidate | **₹13,65,000 → ₹0** |
+[Download the raw JSONL from GitHub](https://raw.githubusercontent.com/SANDHIYAPRIYADHARSHINI/DEJA-VU/6fcd3382e9453476313f3de4d76a718a57433344/runs/submission/campaign-926f7113-06f3-49c2-bc52-79e27ca4a224.evidence.jsonl) · [Verify the SHA-256 and event chain](docs/phase-5.md#submission-evidence)
+
+The sanitized log for `926f7113-06f3-49c2-bc52-79e27ca4a224` is too large for GitHub's inline preview. Its 12,800 lines contain a header, 12,798 timestamped events and a final summary. Start with the last line to check the table.
 
 **What changed?** Tirion generated the candidate in the earlier [Phase 3 investigation](docs/phase-3.md#measured-autonomous-repair-cycle). Overnight, Mender reused it and Skeptic independently tested it in 200 isolated verifier trees. Each review covered all eight controls, including SC-008, plus the applicable variations and typecheck. The rupee totals sum absolute differences between expected and observed net payments across simulated fixtures, not real losses or savings.
 
@@ -38,6 +58,8 @@ Campaign `926f7113-06f3-49c2-bc52-79e27ca4a224` completed **7 hours of autonomou
 Before the campaign, advisory run `860d2b4d-8125-478f-9b89-43b43231580e` recorded a real worker `SIGKILL` after the fifth checkpoint, `echo-SC-003`, at **18:07:20.634 UTC on 2026-12-22**. At **18:07:20.696 UTC**, a different process resumed the same Omega workflow. All **5 of 5** saved activities replayed without duplicate checkpoints. The workflow continued with SC-004 and finished with 12 distinct successful activity records. **Recovery succeeded; the advisory repair verdict was `BLOCKED`.** No physical power loss or overnight interruption is claimed. [Drill evidence and reproduction steps](docs/phase-5.md#pull-the-plug-demonstration).
 
 ## How an investigation works
+
+A test that sends one request and checks for a successful response never exercises the interval between committing a payment and delivering the reply. Even a retry test can miss a privacy failure if it always retries as the same customer. DÉJÀ VU restarts real HTTP workers and compares **both** the response and the committed database state against the [booking contract](contracts/booking.yaml).
 
 ```mermaid
 flowchart TD
@@ -69,15 +91,24 @@ flowchart TD
 | Mender | Checks compatible history first. If necessary, asks host Tirion for a structured proposal, validates it and renders a restricted change in isolation. Three generation attempts per incident, not three per restart. |
 | Skeptic | Rechecks scope, all eight controls including SC-008, applicable variations, regressions and typecheck in a fresh verifier tree. It cannot merge a repair. |
 
-Omega's journal replays completed activities after interruption; the campaign log is evidence, not the recovery authority. A reserved but unconfirmed Tirion invocation is not automatically repeated. The separate repair history supplies candidates, never a substitute for Skeptic.
+### What survives a restart, and what must be checked again?
 
-**False Fix Detector:** In **Repair Lab**, compare the historical seven-pass candidate with the later eight-pass candidate. On SC-008, another customer reuses a request ID. Both candidates kept one payment, but the first returned HTTP 201 and disclosed the owner's booking. Skeptic rejected it. The second returned only an HTTP 409 error. A correct balance alone did not prove privacy.
+- **Completed work:** [Omega's SQLite journal](phase3/journal.ts) saves activity results by workflow and step. After a restart, completed steps return saved results. The public log documents what happened; it cannot resume a workflow. An uncertain Tirion invocation is not automatically repeated.
+- **Past proposals:** [Repair memory](phase3/campaign/memory.ts) checks the incident fingerprint, contract and original application revision. Mender reuses a compatible proposal instead of asking the model to generate it again. It never reuses a passing verdict.
+- **Independent verification:** [Skeptic](phase3/skeptic.ts) runs the candidate against the contract in a fresh workspace. SC-008 showed why: both historical candidates kept one payment, but only the later one refused the conflicting customer without revealing a booking.
+- **Release authority:** The [campaign](phase3/campaign/workflow.ts) reads the framework's SonarQube result and records integration failures. The candidate needs its own remote analysis and a human reviewer to assess risks outside the contract. For example, the locally passing repair still reports a request conflict as `sold_out`, which can mislead customers.
+
+### Where Tirion contributed
+
+We used Tirion to build the harness, investigate failures and resolve [SonarQube findings](#integration-boundaries). Separately, [Mender](phase3/mender.ts) invoked host Tirion to propose repair decisions. The framework validated those decisions and rendered a restricted change rather than letting the model edit the original application.
 
 **Phase 3 result: `ACCEPTED_LOCALLY` under `college-fest-v2`.** Host run `adccf3cc-e643-43ef-aee8-a4ce1184177d` found four baseline violations. One Tirion generation produced an isolated candidate that passed **8/8 scenarios, 130/130 regression tests, typecheck and scope checks**. The original app remains defective for demonstrations. The candidate's remote SonarQube gate is pending; it is not eligible for merge.
 
 ## Quick start (Windows PowerShell)
 
-Use Node.js 24 with npm. Run these commands from the checkout root. `npm.cmd` works without changing PowerShell script policy.
+Use Node.js 24 with npm from the checkout root. `npm.cmd` works without changing PowerShell script policy. The tests and offline probe need no provider credentials. For a quick reproduction without a model, run `npm.cmd ci` and then `npm.cmd run scenario -- SC-003 42`. **Exit 2 is expected**: the sample charges twice after a crash and retry. [Inspect the result and try SC-008](#phase-2--ticket-booking-and-reliability-testing).
+
+For the full local checks and offline probe:
 
 ```powershell
 npm.cmd ci
@@ -196,7 +227,7 @@ For manual use, `npm.cmd run sample:init` initializes the persistent festival fi
 - **Live mode** adds two SDK `runAgent` calls with distinct instructions and no tools. Scout's output is checkpointed before Echo receives it. The model explains the observations; it does not decide whether the database assertion passed.
 - **Mender and Skeptic** are not part of this two-step probe. Phase 3 adds their separate advisory and verification activities.
 - **State:** `runOmegaDurableTaskEpoch` writes activity inputs and results to `SqliteOmegaDurableTaskJournalStore` in `runs/checkpoints.sqlite`. `recover` uses `planOmegaDurableTaskRecovery` and the original task/epoch IDs. Successful activities replay their saved outputs. Unknown runs, unresolved or failed activities and changed model routes are refused. Investigate uncertain effects manually; this does not guarantee exactly-once external side effects. Keep the same contract version and model configuration when recovering.
-- **Evidence:** `runs/events.jsonl` contains UTC timestamps, run and process IDs, steps and events. These are handler observations, not the commit record. The journal, not this log or `src/memory`, controls replay. The journal may contain model output; keep `runs/` private and local. Long-term repair memory is reserved, not populated.
+- **Evidence:** `runs/events.jsonl` contains UTC timestamps, run and process IDs, steps and events. These are handler observations, not the commit record. The journal, not this log or `src/memory`, controls replay. The journal may contain model output; keep raw runs private. This two-step probe does not populate the separate Phase 4 repair memory.
 - **Crash test:** `tests/recovery.test.ts` forks a worker, waits for its real SQLite save, kills it, then launches the CLI in a fresh process. It checks replay counts and handler starts by PID. A separate kill during an unresolved activity must not rerun it. Tests use isolated directories under `runs/`. Node 24 may print an experimental SQLite warning.
 
 ### Upstream patterns
@@ -254,4 +285,4 @@ See [Phase 1 validation notes](docs/phase-1-validation.md) for the live checkpoi
 
 ## AI tool disclosure
 
-Team Sanshar used **Tirion as the primary coding tool** for implementation, debugging, tests and release preparation. ChatGPT/Codex assisted with planning, guidance and review, including coding assistance through Tirion. These development tools are distinct from the demonstration runtime: Omega orchestrates the work, local Gemma runs through Ollama, and a separate host Tirion process generated the historical structured repair. The smoke reverified that existing candidate five times; it did **not** generate five new fixes. The recorded demo does not call a model.
+Team Sanshar used **Tirion as the primary coding tool** for implementation, debugging, tests and release preparation. ChatGPT/Codex assisted with planning, guidance and review, including coding assistance through Tirion. These development tools are distinct from the demonstration runtime: Omega orchestrates the work, local Gemma runs through Ollama, and a separate host Tirion process generated the historical structured repair. The smoke reverified that candidate five times and the overnight campaign reverified it 200 times. Neither generated a new repair. The recorded demo does not call a model.
