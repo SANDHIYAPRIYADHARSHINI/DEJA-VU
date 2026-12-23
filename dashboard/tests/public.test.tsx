@@ -8,6 +8,9 @@ import { digest, root } from '../../phase3/files.ts';
 import { snapshot, type Campaign } from '../server/data.ts';
 import { publicRecording, validateRecording } from '../server/public.ts';
 import { submission } from '../server/submission.ts';
+import { DatabaseSync } from 'node:sqlite';
+import { deliveries, phoneReviews, rehearsal } from '../server/phone.ts';
+import { DiscordShowcase } from '../src/discord.tsx';
 import { loadRecording } from '../src/recording.ts';
 import { Observatory, Replay, nextMarker } from '../src/activity.tsx';
 import { Gates, Report, groupChecks } from '../src/report.tsx';
@@ -135,12 +138,89 @@ test('a long target alone, recovery or gaps never imply a completed night crossi
   expect(runLabel(crossing)).toBe('Overnight · UTC');
 });
 
+test('local delivery and review receipts are private; rehearsal requires a matching later demo approval', () => {
+  const temp = mkdtempSync(join(tmpdir(), 'discord-projection-'));
+  const db = new DatabaseSync(join(temp, 'discord-reviews.sqlite'));
+  try {
+    const base: Campaign = example();
+    const revision = digest('candidate');
+    const decided = new Date(Date.parse(base.updated) + 1000).toISOString();
+    const c: Campaign = {
+      ...base,
+      status: 'completed',
+      events: [
+        {
+          ...base.events[0]!,
+          repair: {
+            fingerprint: 'incident',
+            revision,
+            patch: digest('patch'),
+            verdict: 'ACCEPTED_LOCALLY',
+            passed: true,
+            typecheck: true,
+            regression: false,
+          } as NonNullable<Campaign['events'][number]['repair']>,
+        },
+      ],
+    };
+    db.exec(`CREATE TABLE reviews(campaign,incident,revision,patch,decision,decided,mode,message,reviewer);
+      CREATE TABLE dispatch(campaign,mode,kind,delivered,channel)`);
+    db.prepare('INSERT INTO reviews VALUES(?,?,?,?,?,?,?,?,?)').run(
+      c.id,
+      'incident',
+      revision,
+      digest('patch'),
+      'approve',
+      decided,
+      'live',
+      'private-message',
+      'private-reviewer',
+    );
+    db.prepare('INSERT INTO dispatch VALUES(?,?,?,?,?)').run(
+      c.id,
+      'live',
+      'report',
+      decided,
+      'private-channel',
+    );
+    expect(rehearsal(temp, c)).toBeUndefined();
+    db.exec("UPDATE reviews SET mode='demo'");
+    expect(rehearsal(temp, c)).toEqual({ revision, decided });
+    db.exec("UPDATE reviews SET patch='superseded'");
+    expect(rehearsal(temp, c)).toBeUndefined();
+    base.deliveries = deliveries(temp, c.id);
+    base.phoneReviews = phoneReviews(temp, c.id);
+    expect(base.deliveries).toEqual([{ mode: 'live', kind: 'report', delivered: decided }]);
+    const html = renderToStaticMarkup(<Report c={base} go={() => {}} />);
+    expect(html).toContain('Morning Report delivered');
+    expect(html).not.toContain('private-');
+    expect(JSON.stringify(publicRecording(base))).not.toMatch(/phoneReviews|deliveries|private-/);
+  } finally {
+    db.close();
+    rmSync(temp, { recursive: true, force: true });
+  }
+});
+
 const smoke = '7becbf77-abd5-499c-8e12-0b26f7601076';
 const runs = join(root, 'runs');
 test.skipIf(!existsSync(join(runs, 'campaigns', smoke)))(
   'real smoke export preserves all seven views, every review, jump targets and SC-008 evidence',
   async () => {
     const local = snapshot(runs, smoke);
+    const verified = local.events.findLast((e) => e.repair)?.repair;
+    const decision = {
+      revision: verified!.revision!,
+      decided: new Date(Date.parse(local.updated) + 1000).toISOString(),
+    };
+    expect(() => publicRecording(local, { ...decision, decided: local.updated })).toThrow();
+    expect(() => publicRecording(local, { ...decision, revision: digest('unrelated') })).toThrow();
+    const preview = publicRecording(local, decision);
+    expect(() =>
+      validateRecording({ ...preview, rehearsal: { ...decision, reviewer: 'private' } }),
+    ).toThrow();
+    const showcase = renderToStaticMarkup(<DiscordShowcase c={preview} />);
+    expect(showcase).toContain('Rehearsal · Approved for review');
+    expect(showcase).not.toMatch(/<button|<form|href=/);
     const demo = await loadRecording(new AbortController().signal, async () =>
       Response.json(publicRecording(local)),
     );

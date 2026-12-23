@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { DiscordShowcase } from './discord.tsx';
 import {
   Activity,
   ArrowDownRight,
@@ -319,6 +320,7 @@ export function Overview({ c, go }: View) {
           </div>
         ))}
       </div>
+      <DiscordShowcase c={c} />
       <div className="line">
         <h2>Workflow history</h2>
         <small>Recorded · UTC</small>

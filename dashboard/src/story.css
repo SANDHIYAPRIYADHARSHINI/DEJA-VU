@@ -387,3 +387,37 @@
     font-size: 15px;
   }
 }
+
+.handover {
+  background: linear-gradient(115deg, #102730, #0e1624 70%);
+  border-color: #255364;
+}
+.handover small {
+  color: var(--cyan);
+}
+.handover h2 {
+  margin: 14px 0 6px;
+}
+.handover .controls {
+  gap: 14px;
+}
+.handover summary {
+  cursor: pointer;
+  font-size: 13px;
+}
+.handover details {
+  margin-top: 14px;
+}
+.handover details p {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.handover [role='status']:not(:empty) {
+  margin-top: 12px;
+  color: var(--cyan);
+}
+@media print {
+  .handover {
+    display: none;
+  }
+}

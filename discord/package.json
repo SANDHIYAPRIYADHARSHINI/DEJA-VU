@@ -1,0 +1,17 @@
+{
+  "name": "deja-vu-discord",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "auto": "node bot.mjs auto",
+    "preview": "node bot.mjs preview",
+    "start": "node bot.mjs watch",
+    "demo": "node bot.mjs demo",
+    "status": "node bot.mjs status",
+    "check": "node bot.mjs check"
+  },
+  "dependencies": {
+    "discord.js": "14.28.1"
+  }
+}

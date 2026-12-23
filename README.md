@@ -27,7 +27,7 @@ The public demo replays a **completed overnight run**. No sign-in or local setup
 | 12–20s | [Incidents](https://deja-vu-nightshift.vercel.app/#incidents) | Open SC-002. Compare the expected payment count with the ledger after duplicate delivery. |
 | 20–30s | [Repair Lab](https://deja-vu-nightshift.vercel.app/#repair-lab) | In **False Fix Detector**, compare the two historical SC-008 responses: HTTP 201 disclosed a booking; HTTP 409 disclosed none. |
 | 30–40s | [Evidence Replay](https://deja-vu-nightshift.vercel.app/#evidence-replay) | From the start, jump to incident **#44**, then verdict **#58**. Inspect the events in between. |
-| 40–50s | [Morning Report](https://deja-vu-nightshift.vercel.app/#morning-report) | Compare the simulated discrepancy before and after, then read what still needs approval. |
+| 40–50s | [Morning Report](https://deja-vu-nightshift.vercel.app/#morning-report) | Listen to the briefing, compare the simulated discrepancy and inspect the **post-run Discord rehearsal**. |
 | 50–60s | [Quality Gates](https://deja-vu-nightshift.vercel.app/#quality-gates) | Expand the candidate's 200 reviews. The recorded framework pass does not authorize a merge. |
 
 ## The Morning After — Seven Hours of Autonomy
@@ -79,8 +79,16 @@ flowchart TD
     Omega --> Ledger
     Cloud[SonarQube Cloud: framework revision] -->|Read-only observation| Ledger
     Ledger --> Viewer[Local control room]
+    Ledger -->|Read only| Bot[Local discord.js companion]
+    Gemma -->|Question topic only| Bot
+    Bot -->|Card and Morning Report| Owner[Private channel: server owner]
+    Owner -->|Approve for review or reject| Bot
+    Bot --> History[(Private review and delivery receipts)]
+    History --> Viewer
+    History -->|Matched rehearsal time and digest only| DemoExport[Demo projection]
     Ledger --> Export[Validated allowlist export]
-    Export --> Demo[Static recorded demo]
+    Export --> DemoExport
+    DemoExport --> Demo[Static read-only Vercel demo]
     Export --> Log[Sanitized submission log]
 ```
 
@@ -131,6 +139,28 @@ npm.cmd run check:tirion
 ```
 
 Replace `<run-id>` with the actual ID. `node dist/cli.js probe` runs the built CLI. `daily` asks Omega whether the local probe is due, runs once if due, and exits. The next tick checks the previous scheduled completion in SQLite and refuses to bypass an unfinished run. This is a rolling 24-hour cadence, not a background service, wall-clock cron job or CI schedule. Use one scheduler caller at a time.
+
+## Phase 6 — Review from your phone
+
+**Try the [Morning Report](https://deja-vu-nightshift.vercel.app/#morning-report).** Listen to the browser's spoken briefing or read the transcript, copy a team update, export JSON or print to PDF. Inspect the recorded defect, what Skeptic checked, simulated impact, interruptions and outstanding work. The Discord preview on Overview and Morning Report illustrates the flow. The owner approved **a rehearsal for further review at 06:53:39 UTC on 23 December 2026**, after the shift ended. Discord did not participate in the overnight run. The example conversation is reconstructed from verified counts, not a chat transcript.
+
+**On the host:** [discord.js](discord/bot.mjs) reads local campaign events, never the public demo. A verified candidate with an outstanding gate gets a review card. Only the current server owner can use **Approve for review** or **Reject** in the configured private channel. The bot checks the message and fresh incident, source and patch digests before recording one timestamped decision in private SQLite. A rejection or superseding candidate invalidates a stale request. No button or chat message edits a campaign, applies a patch or releases code. **Merge remains blocked** without independent verification, a passing exact-candidate SonarQube analysis and separate human release approval.
+
+### Run the companion locally
+
+1. Install Node 24 and the root dependencies as above. Run `npm.cmd --prefix discord ci` and `npm.cmd --prefix discord test`. Tests use temporary stores and simulated Discord transport, not a bot token. A fresh clone has no private campaigns; use the public recording for the historical walkthrough.
+2. In the [Discord Developer Portal](https://discord.com/developers/applications), create an application and bot. Leave the interactions endpoint blank. Install with the bot scope, deny View Channel to `@everyone` in a private text channel and allow the bot View Channel, Send Messages, Embed Links and Read Message History. Restrict other roles. Under **Bot → Privileged Gateway Intents**, enable **Message Content Intent** for ordinary owner questions; otherwise mention the bot. Restart the companion after changing intents.
+3. In the ignored `discord/.env.local`, put `DISCORD_GUILD_ID` and `DISCORD_CHANNEL_ID` on separate `NAME=value` lines. Enter the token only at the concealed PowerShell prompt. Never put it in a command, screenshot, dashboard build or commit.
+4. For conversation, start local Ollama on port 11434. Install `ollama pull gemma4:e4b-it-q4_K_M` if absent and verify with `ollama list`. No hosted model key is needed. Run one companion at a time from the checkout root:
+
+```powershell
+.\discord\connect.ps1 check   # verify channel permissions without posting
+.\discord\connect.ps1 auto    # stays online; can send real notifications
+```
+
+Start **auto** before a new shift. It discovers active and future campaigns targeting at least six hours, checks again five seconds after each sweep and sends a Morning Report at closure, including stopped and review-required outcomes. The first subscription skips old closures. Subsequent starts catch up; durable receipts and retry nonces limit duplicates. The host must remain awake and connected. A dead worker with no terminal event is not a completed shift. See [modes, retries and reconciliation](discord/README.md).
+
+Ask “What happened last night?”, “What repairs were generated?”, “Were any reused?”, “How many tests passed?” or “Why is the merge blocked?” Local Gemma classifies the question with up to two recent turns. Fixed responses use the latest closed eligible campaign, not model-generated numbers. If classification fails the companion returns the recorded report. Chat is read-only; no message executes commands. **Vercel** serves only static assets and sanitized evidence, including the matched rehearsal timestamp and candidate digest. It has no bot, local API, live controls, private history or model connection.
 
 ## Phase 5 — Autonomous Reliability Control Room
 
@@ -285,4 +315,4 @@ See [Phase 1 validation notes](docs/phase-1-validation.md) for the live checkpoi
 
 ## AI tool disclosure
 
-Team Sanshar used **Tirion as the primary coding tool** for implementation, debugging, tests and release preparation. ChatGPT/Codex assisted with planning, guidance and review, including coding assistance through Tirion. These development tools are distinct from the demonstration runtime: Omega orchestrates the work, local Gemma runs through Ollama, and a separate host Tirion process generated the historical structured repair. The smoke reverified that candidate five times and the overnight campaign reverified it 200 times. Neither generated a new repair. The recorded demo does not call a model.
+Team Sanshar used **Tirion as the primary coding tool** for implementation, debugging, tests and release preparation. ChatGPT/Codex assisted with planning, guidance and review, including coding assistance through Tirion. These development tools are distinct from the demonstration runtime: Omega orchestrates the work, local Gemma runs through Ollama, and a separate host Tirion process generated the historical structured repair. The smoke reverified that candidate five times and the overnight campaign reverified it 200 times. Neither generated a new repair. For Phase 6, Tirion integrated and tested the existing Discord and spoken handover work. Local Gemma routes private questions to evidence-based answers; it does not decide approvals. The recorded demo does not call a model.

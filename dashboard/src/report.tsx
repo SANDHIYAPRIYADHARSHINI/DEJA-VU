@@ -1,3 +1,5 @@
+import { Briefing, handover } from './briefing.tsx';
+import { DiscordShowcase } from './discord.tsx';
 import {
   Clock3,
   Download,
@@ -135,8 +137,8 @@ export function Gates({ c, go }: View) {
             <Badge value="pending" />
           </PanelTitle>
           <p>
-            No human approval is recorded. Review the isolated change and the independent verification
-            evidence.
+            No human release approval is recorded. Discord reviews cannot grant it. Review the isolated change
+            and the independent verification evidence.
           </p>
         </section>
         <section className="panel">
@@ -152,7 +154,7 @@ export function Gates({ c, go }: View) {
     </div>
   );
 }
-export function Report({ c }: View) {
+export function Report({ c, go }: View) {
   const s = c.stats;
   const scenarios = [
     ...new Set(c.events.flatMap((e) => (e.observation ? [e.observation.scenario] : []))),
@@ -170,6 +172,8 @@ export function Report({ c }: View) {
     units: 'Durations in milliseconds; before and after in simulated INR paise',
     scenarios,
     decisions: c.decisions,
+    briefing: handover(c).lines,
+    discord: { rehearsalOnly: c.rehearsal, deliveries: c.deliveries, reviews: c.phoneReviews },
     reviews: entries(c).map((e) => e.repair),
     frameworkRelease: release,
     candidateCloud: 'unavailable',
@@ -197,6 +201,7 @@ export function Report({ c }: View) {
           </button>
         </div>
       </div>
+      <Briefing key={c.id + c.updated} c={c} go={go} />
       <section className="panel brief">
         <small>{runLabel(c)} · Executive summary</small>
         <h2>
@@ -258,8 +263,34 @@ export function Report({ c }: View) {
           </p>
         </section>
       </div>
+      <DiscordShowcase c={c} />
       <section className="panel">
         <PanelTitle title="Human decisions" icon={FileCheck2} />
+        {!!c.deliveries?.length && (
+          <details>
+            <summary>Discord delivery history · last {c.deliveries.length}</summary>
+            {c.deliveries.map(({ mode, kind, delivered }, index) => (
+              <p key={delivered + index}>
+                {mode === 'demo' ? 'Rehearsal' : 'Live'} ·{' '}
+                {kind === 'report' ? 'Morning Report' : 'Review card'} delivered · {timestamp(delivered)}
+              </p>
+            ))}
+          </details>
+        )}
+        {c.phoneReviews === null && <p>Discord review history unavailable.</p>}
+        {!!c.phoneReviews?.length && (
+          <div>
+            <h3>Discord reviews</h3>
+            {c.phoneReviews.map(({ revision, mode, decision, decided }) => (
+              <p key={revision + decided + mode}>
+                {mode === 'demo' ? 'Rehearsal only' : 'Server owner'} ·{' '}
+                {decision === 'approve' ? 'Approved for review' : 'Rejected'} ·{' '}
+                <code>{revision.slice(7, 23)}</code> · {timestamp(decided)}
+              </p>
+            ))}
+            <p>These decisions do not authorize a merge. The original campaign record follows.</p>
+          </div>
+        )}
         {c.decisions.length ? (
           c.decisions.map((d) => (
             <p className="amber" key={d}>

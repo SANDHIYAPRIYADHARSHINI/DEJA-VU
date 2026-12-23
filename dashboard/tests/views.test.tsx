@@ -1,3 +1,4 @@
+import { handover } from '../src/briefing.tsx';
 import { expect, test } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
@@ -28,6 +29,8 @@ test('all seven views render incomplete evidence without manufacturing activity 
     }
     expect(renderToStaticMarkup(<Lab c={c} go={go} seq={1} />)).toContain('No demonstration data');
     expect(renderToStaticMarkup(<Gates c={c} go={go} />)).toContain('Blocked');
+    expect(handover(c).lines.join(' ')).not.toMatch(/duplicate bookings|Simulated payment discrepancy/);
+    expect(handover(c).next).toContain('incident evidence');
     expect(money(null)).toBe('—');
     expect(money(0)).toBe('₹0');
     expect(duration(744027)).toBe('12m 24s');
@@ -90,6 +93,11 @@ test.skipIf(!existsSync(join(runs, 'campaigns', smoke)))(
     const report = renderToStaticMarkup(<Report c={c} go={go} />);
     expect(report).toContain('Smoke test');
     expect(report).toContain('875');
+    expect(report).toContain('Listen to briefing');
+    expect(report).toContain('Copy team update');
+    expect(handover(c).duplicate).toBe(true);
+    expect(handover(c).lines.join(' ')).toContain('₹29,000 on the baseline, ₹0 on candidates');
+    expect(handover(c).next).toContain('human approval');
     const tags = Array.from(report.matchAll(/<code>(SC-\d{3})<\/code>/g), (match) => match[1]);
     expect(tags).toEqual(scenarios);
     expect(report).not.toContain('overnight');

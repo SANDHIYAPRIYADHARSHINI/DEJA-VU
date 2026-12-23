@@ -1,3 +1,4 @@
+import { deliveries, phoneReviews, rehearsal } from './phone.ts';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -38,7 +39,19 @@ export function service(runs: string, dist: string) {
     try {
       if (url === '/api/campaigns') return json(200, catalog(runs));
       const id = url.slice('/api/campaigns/'.length);
-      if (url.startsWith('/api/campaigns/') && uuid.test(id)) return json(200, snapshot(runs, id));
+      if (url.startsWith('/api/campaigns/') && uuid.test(id)) {
+        const data = snapshot(runs, id);
+        try {
+          return json(200, {
+            ...data,
+            phoneReviews: phoneReviews(runs, id),
+            deliveries: deliveries(runs, id),
+            rehearsal: rehearsal(runs, data),
+          });
+        } catch {
+          return json(200, { ...data, phoneReviews: null });
+        }
+      }
       const type = url === '/' ? types['.html'] : types[extname(url)];
       if (
         type &&

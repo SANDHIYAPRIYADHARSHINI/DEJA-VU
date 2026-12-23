@@ -1,0 +1,140 @@
+.discord-showcase {
+  background: linear-gradient(115deg, #171e38 0%, var(--panel) 58%);
+  overflow-wrap: anywhere;
+}
+.discord-showcase .line {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.discord-showcase small,
+.dc-by {
+  color: #b6baff;
+}
+.discord-showcase h2 {
+  margin: 4px 0 0;
+}
+.dc-lock,
+.dc-by,
+.dc-receipt,
+.dc-answer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dc-lock {
+  color: var(--muted);
+  font-size: 12px;
+}
+.dc-flow {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding: 0;
+  margin: 22px 0;
+  gap: 10px;
+  list-style: none;
+}
+.dc-flow li {
+  position: relative;
+  padding: 10px 14px 0 0;
+  border-top: 2px solid #6063af;
+  font-size: 12px;
+}
+.dc-flow li:nth-last-child(-n + 2) {
+  border-color: var(--amber);
+}
+.dc-flow span {
+  display: block;
+  font: 12px var(--mono);
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.dc-flow svg {
+  position: absolute;
+  right: 0;
+  top: 10px;
+  color: var(--sub);
+}
+.dc-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.dc-pair article {
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #0b1321;
+  font-size: 13px;
+}
+.dc-by {
+  font-weight: 750;
+  margin-bottom: 14px;
+}
+.dc-embed {
+  background: var(--soft);
+  border-radius: 4px;
+  padding: 14px;
+  border-left: 3px solid #8489ff;
+}
+.dc-pair p {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+.dc-answer,
+.dc-receipt {
+  align-items: flex-start;
+  margin-top: 16px;
+}
+.dc-answer svg,
+.dc-receipt svg {
+  flex: none;
+  color: var(--cyan);
+}
+.dc-receipt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.dc-receipt strong {
+  color: var(--green);
+}
+.dc-pair .dc-question {
+  width: fit-content;
+  margin-left: auto;
+  padding: 8px 12px;
+  background: #282d54;
+  color: var(--ink);
+  border-radius: 12px 12px 2px 12px;
+}
+.discord-showcase .dc-note {
+  margin: 14px 0 0;
+  font-size: 12px;
+}
+@media (max-width: 1040px) {
+  .dc-flow {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 720px) {
+  .dc-pair,
+  .dc-flow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dc-flow {
+    gap: 0;
+    margin: 16px 0;
+  }
+  .dc-flow li {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    border-top: 0;
+    border-left: 2px solid #6063af;
+    padding: 5px 12px;
+  }
+  .dc-flow span {
+    margin: 0;
+  }
+  .dc-flow svg {
+    display: none;
+  }
+}

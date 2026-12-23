@@ -289,7 +289,11 @@ export function snapshot(runs: string, id: string) {
   };
 }
 
-export type Campaign = ReturnType<typeof snapshot>;
+export type Campaign = ReturnType<typeof snapshot> & {
+  phoneReviews?: import('./phone.ts').PhoneReview[] | null;
+  deliveries?: import('./phone.ts').Delivery[];
+  rehearsal?: import('./phone.ts').Rehearsal | undefined;
+};
 export type Listing = ReturnType<typeof catalog>;
 export type Entry = Campaign['events'][number];
 export type Sample = NonNullable<Entry['observation']>;

@@ -109,6 +109,7 @@ const event = obj({
 const recording = obj({
   id,
   smoke: flag,
+  rehearsal: obj({ decided: time, revision: digest }).optional(),
   status: z.enum(['completed', 'stopped', 'review']),
   started: time,
   updated: time,
@@ -162,6 +163,22 @@ const recording = obj({
 export function validateRecording(input: unknown): Campaign {
   const c = recording.parse(input);
   const final = c.events.at(-1)!;
+  if (c.rehearsal) {
+    const { decided, revision } = c.rehearsal;
+    if (
+      c.status !== 'completed' ||
+      decided <= c.updated ||
+      !c.events.some(
+        ({ repair: r }) =>
+          r?.revision === revision &&
+          r.verdict === 'ACCEPTED_LOCALLY' &&
+          r.passed &&
+          r.typecheck &&
+          !r.regression,
+      )
+    )
+      throw new Error('Unmatched rehearsal');
+  }
   const expected = { completed: 'campaign_completed', stopped: 'campaign_stopped', review: 'human_review' };
   if (
     c.events[0]?.kind !== 'campaign_started' ||
@@ -177,10 +194,11 @@ export function validateRecording(input: unknown): Campaign {
     throw new Error('Inconsistent recording');
   return c;
 }
-export function publicRecording(c: Campaign) {
+export function publicRecording(c: Campaign, rehearsal?: Campaign['rehearsal']) {
   return validateRecording({
     id: c.id,
     smoke: c.smoke,
+    ...(rehearsal ? { rehearsal } : {}),
     status: c.status,
     started: c.started,
     updated: c.updated,
