@@ -1,9 +1,9 @@
 *
 !vercel.json
-!demo-dist/
+!demo-dist
 !demo-dist/index.html
 !demo-dist/evidence.json
-!demo-dist/assets/
+!demo-dist/assets
 !demo-dist/assets/*.js
 !demo-dist/assets/*.css
 !demo-dist/assets/*.woff2
